@@ -1,6 +1,7 @@
-// Checks @noble/post-quantum ML-DSA-65 key generation against NIST's official
-// ACVP test vectors (25 cases, see the source field in the vectors file), and
-// cross-checks signatures against Node's built-in ML-DSA if this Node has it.
+// Checks @noble/post-quantum ML-DSA-65 against NIST's official ACVP test
+// vectors: key generation (25 cases) and signature verification (30 cases,
+// valid and deliberately broken). See the source field in each vectors file.
+// Also cross-checks signatures against Node's built-in ML-DSA if available.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,6 +25,39 @@ for (const v of vectors.tests) {
     assert.equal(bytesToHex(publicKey).toUpperCase(), v.pk.toUpperCase());
     assert.equal(bytesToHex(secretKey).toUpperCase(), v.sk.toUpperCase());
   });
+}
+
+// Signature verification: NIST's ML-DSA-65 sigVer groups for the public
+// ("external", pure) interface the range uses, and the internal interface.
+// Each has 3 valid signatures and 12 deliberately broken ones.
+const sigVer = JSON.parse(readFileSync(new URL('./vectors/ml-dsa-65-sigver.json', import.meta.url), 'utf8')) as {
+  parameterSet: string;
+  groups: {
+    tgId: number;
+    signatureInterface: 'external' | 'internal';
+    tests: { tcId: number; pk: string; message: string; signature: string; context?: string; testPassed: boolean; reason: string }[];
+  }[];
+};
+
+test('sigVer file is ML-DSA-65 with 30 cases, valid and invalid', () => {
+  assert.equal(sigVer.parameterSet, 'ML-DSA-65');
+  const all = sigVer.groups.flatMap((g) => g.tests);
+  assert.equal(all.length, 30);
+  assert.equal(all.filter((t) => t.testPassed).length, 6);
+  assert.equal(all.filter((t) => !t.testPassed).length, 24);
+});
+
+for (const g of sigVer.groups) {
+  for (const v of g.tests) {
+    test(`NIST ML-DSA-65 sigVer tgId ${g.tgId} (${g.signatureInterface}) tcId ${v.tcId}: ${v.reason}`, () => {
+      const [sig, msg, pk] = [hexToBytes(v.signature), hexToBytes(v.message), hexToBytes(v.pk)];
+      const ok =
+        g.signatureInterface === 'external'
+          ? ml_dsa65.verify(sig, msg, pk, { context: hexToBytes(v.context ?? '') })
+          : ml_dsa65.internal.verify(sig, msg, pk);
+      assert.equal(ok, v.testPassed);
+    });
+  }
 }
 
 const nodeHasMlDsa = (() => {

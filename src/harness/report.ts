@@ -4,7 +4,7 @@ import { honestScenarios, type HonestOutcome } from '../honest/scenarios.ts';
 const ATTACK_LABEL: Record<AttackRun['status'], string> = {
   'got-through': 'GOT THROUGH',
   held: 'held',
-  'no-quantum': 'held (no Q)',
+  'no-quantum': 'held',
   error: 'ERROR',
 };
 
@@ -29,7 +29,7 @@ export function terminalReport(report: RangeReport, modes: { off: boolean; on: b
     report.results.map((r) => [r.target.name, ...report.attacks.map((a) => ATTACK_LABEL[r.attacks[a.id]![mode].status])]);
 
   out.push(`Q-Day Range  ·  attack suite v${report.suiteVersion}  ·  ${report.generatedAt}`, '');
-  if (modes.off) out.push('BEFORE Q-DAY (no quantum computer)', table(attackHeader, attackRows('qdayOff')), '');
+  if (modes.off) out.push('BEFORE Q-DAY: no quantum computer yet, so the attacker cannot derive any private key.', table(attackHeader, attackRows('qdayOff')), '');
   if (modes.on) out.push('AFTER Q-DAY (attacker can derive any classical key it has seen)', table(attackHeader, attackRows('qdayOn')), '');
 
   out.push(
@@ -68,6 +68,8 @@ const esc = (s: string) =>
 
 function attackCell(run: AttackRun): string {
   const cls = run.status === 'got-through' || run.status === 'error' ? 'bad' : 'ok';
+  // Before Q-day the reason is the same everywhere and stated once above the table.
+  if (run.status === 'no-quantum') return `<td class="${cls}">${esc(ATTACK_LABEL[run.status])}</td>`;
   return `<td class="${cls}" title="${esc(run.detail)}">${esc(ATTACK_LABEL[run.status])}<small>${esc(run.detail)}</small></td>`;
 }
 
@@ -138,7 +140,7 @@ export function htmlReport(report: RangeReport): string {
 <p class="meta">Attack suite v${esc(report.suiteVersion)} · generated ${esc(report.generatedAt)} · no quantum hardware used</p>
 
 <h2>Before Q-day</h2>
-<p>No quantum computer: the attacker cannot derive any private key.</p>
+<p>No quantum computer yet, so the attacker cannot derive any private key. Every attack is held for that reason unless a cell says otherwise.</p>
 ${attackTable('qdayOff')}
 
 <h2>After Q-day</h2>

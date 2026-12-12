@@ -52,7 +52,7 @@ A new design plugs in the same way. Export an object with `kind: 'target'` that 
 - **A fixed world.** It has four agents. Migration day is day 100 and today is day 102. Alice and Bob have migrated, Carol committed but hasn't migrated, and Dave never committed.
 - **A single trusted log.** The log is one server the range runs, and it stamps the true date. In real use it would be a transparency log, a blockchain, or several independent anchors.
 - **Known attacks only.** Only the attack classes in the suite are tested. Holding here doesn't mean a design is safe. Formal tools such as Tamarin or ProVerif can prove properties of a model; this range runs known attacks quickly and in public. The two complement each other.
-- **Cryptography libraries.** Ed25519 comes from `@noble/curves` and ML-DSA-65 from `@noble/post-quantum` (pinned to 0.8.0). The post-quantum library is **not independently audited**. `npm test` checks its key generation against 25 official NIST ACVP ML-DSA-65 vectors (`test/vectors/`). Where Node has built-in ML-DSA, it also cross-checks signatures against it in both directions.
+- **Cryptography libraries.** Ed25519 comes from `@noble/curves` and ML-DSA-65 from `@noble/post-quantum` (pinned to 0.8.0). The post-quantum library is **not independently audited**. `npm test` checks it against NIST's official ACVP ML-DSA-65 test vectors (`test/vectors/`): key generation (25 cases) and signature verification (30 cases, 6 valid and 24 deliberately broken). Where Node has built-in ML-DSA, it also cross-checks signatures against it in both directions.
 
 ## Layout
 

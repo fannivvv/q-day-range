@@ -42,7 +42,7 @@ export const ASSUMPTIONS = [
   'The public log is a single trusted server that stamps the true date. In real use it would be a transparency log, a blockchain, or several independent anchors.',
   'Only the attack classes in this suite are tested. A design that holds here can still be broken by an attack not in the suite. This is not an audit.',
   'All designs here are example designs written for the range. None of them is a named real-world proposal.',
-  'Cryptography is real (@noble/curves Ed25519, @noble/post-quantum ML-DSA-65). The post-quantum library is not independently audited; its key generation is checked against NIST test vectors in npm test.',
+  'Cryptography is real (@noble/curves Ed25519, @noble/post-quantum ML-DSA-65). The post-quantum library is not independently audited; npm test checks its key generation (25 cases) and signature verification (30 cases, valid and deliberately broken) against the official NIST ML-DSA-65 test vectors.',
 ];
 
 export async function runAttack(target: Target, attack: Attack, qday: boolean): Promise<AttackRun> {
