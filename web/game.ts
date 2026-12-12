@@ -74,7 +74,7 @@ function nav(): HTMLElement {
     'nav',
     {},
     item('intro', 'How it works'),
-    ...levels.map((l) => item(l.id, `${l.tab}${l.bonus ? ' (bonus)' : ''}${state.solved.has(l.id) ? ' ·  done' : ''}`)),
+    ...levels.map((l) => item(l.id, `${l.tab}${state.solved.has(l.id) ? ' · done' : ''}`)),
     item('report', 'Full report'),
   );
 }
@@ -97,7 +97,7 @@ function intro(): HTMLElement {
     el(
       'ol',
       {},
-      ...levels.map((l) => el('li', {}, el('strong', {}, `${l.title}${l.bonus ? ' (bonus)' : ''}`), `: against ${l.target.name}, then against Defended.`)),
+      ...levels.map((l) => el('li', {}, el('strong', {}, l.title), `: against ${l.target.name}, then against Defended.`)),
     ),
     el('p', {}, el('button', { class: 'primary', onclick: () => go(levels[0]!.id) }, 'Start the warm-up')),
   );
@@ -281,7 +281,7 @@ render();
     el(
       'p',
       { class: 'row' },
-      next && el('button', { class: 'primary', onclick: () => go(next.id) }, `Next: ${next.tab}${next.bonus ? ' (bonus)' : ''}`),
+      next && el('button', { class: 'primary', onclick: () => go(next.id) }, `Next: ${next.tab}`),
       el('button', { onclick: () => go('report') }, 'See the full report'),
     ),
   );
@@ -292,7 +292,7 @@ function levelView(level: Level): HTMLElement {
   return el(
     'main',
     { class: 'level' },
-    el('h1', {}, level.title, level.bonus && el('span', { class: 'tag' }, 'bonus')),
+    el('h1', {}, level.title),
     el('p', { class: 'muted' }, `Design under attack: ${level.target.name}.`),
     ...level.brief.map((p) => el('p', {}, p)),
     el('div', { class: 'grid' }, worldPanel(ls), attackPanel(level, ls)),

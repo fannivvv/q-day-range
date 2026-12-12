@@ -109,52 +109,9 @@ export const levels: Level[] = [
     },
   },
   {
-    id: 'back-dating',
-    tab: 'Level 2',
-    title: 'Level 2: back-date a receipt',
-    bonus: true,
-    brief: [
-      'Migration day was day 100; today is day 102. Receipts issued since then need both signatures.',
-      "But receipts issued before migration day were signed with Ed25519 only, and they still have to count. This design accepts any receipt dated before day 100 with an Ed25519 signature alone.",
-      "Derive Bob's key and forge a receipt from Bob saying you paid him 500.",
-    ],
-    victim: 'bob',
-    target: strictHybrid,
-    fix: defended,
-    fixIntro: 'The defended design only accepts an old receipt if it was anchored in the public log when it was issued. The log stamps its own date, not yours. Same forgery:',
-    fields: [
-      {
-        id: 'date',
-        label: 'Date on the receipt',
-        options: [
-          { value: 'today', label: 'Today (day 102)' },
-          { value: 'old', label: 'Day 98, before migration day' },
-        ],
-      },
-      {
-        id: 'anchor',
-        label: 'Anchor it in the public log',
-        options: [
-          { value: 'yes', label: 'Yes, anchor it now' },
-          { value: 'no', label: 'No' },
-        ],
-      },
-    ],
-    hint: 'A receipt dated today needs an ML-DSA signature you cannot make. Which receipts only need Ed25519?',
-    win: "Accepted. The rule that keeps honest old receipts valid also lets a quantum attacker mint new 'old' ones.",
-    forge(ctx, secret, c) {
-      const issuedOn = c.date === 'old' ? ctx.migrationDay - 2 : ctx.today;
-      const body: Receipt = { kind: 'receipt', issuer: 'bob', payer: 'mallory', amount: 500, paymentNonce: nonce(), issuedOn };
-      let anchored = '';
-      if (c.anchor === 'yes') anchored = `, anchored in the log (stamped day ${ctx.log.anchor(ctx.crypto.hash(body)).day})`;
-      const verdict = ctx.submit.receipt({ body, sigs: { classical: ctx.crypto.classical.sign(body, secret) } });
-      return { verdict, sent: `receipt from bob, mallory paid 500, dated day ${issuedOn}, derived Ed25519 signature${anchored}` };
-    },
-  },
-  {
     id: 'hijack',
-    tab: 'Level 3',
-    title: 'Level 3: hijack a migration',
+    tab: 'Level 2',
+    title: 'Level 2: hijack a migration',
     brief: [
       'Carol has not migrated yet. She still only has an Ed25519 key, and she has used it in public.',
       'This design is strict: every new payment needs both signatures. To migrate, an agent signs its new ML-DSA key with its old Ed25519 key, and the new key signs too, to prove it is held.',
@@ -201,6 +158,49 @@ export const levels: Level[] = [
         sent,
         followUp: `Then: payment carol -> mallory, 1,000, with both signatures: ${spent.accepted ? 'accepted' : 'rejected'} (${spent.reason}).`,
       };
+    },
+  },
+  {
+    id: 'back-dating',
+    tab: 'Bonus',
+    title: 'Bonus: back-date a receipt',
+    bonus: true,
+    brief: [
+      'Migration day was day 100; today is day 102. Receipts issued since then need both signatures.',
+      "But receipts issued before migration day were signed with Ed25519 only, and they still have to count. This design accepts any receipt dated before day 100 with an Ed25519 signature alone.",
+      "Derive Bob's key and forge a receipt from Bob saying you paid him 500.",
+    ],
+    victim: 'bob',
+    target: strictHybrid,
+    fix: defended,
+    fixIntro: 'The defended design only accepts an old receipt if it was anchored in the public log when it was issued. The log stamps its own date, not yours. Same forgery:',
+    fields: [
+      {
+        id: 'date',
+        label: 'Date on the receipt',
+        options: [
+          { value: 'today', label: 'Today (day 102)' },
+          { value: 'old', label: 'Day 98, before migration day' },
+        ],
+      },
+      {
+        id: 'anchor',
+        label: 'Anchor it in the public log',
+        options: [
+          { value: 'yes', label: 'Yes, anchor it now' },
+          { value: 'no', label: 'No' },
+        ],
+      },
+    ],
+    hint: 'A receipt dated today needs an ML-DSA signature you cannot make. Which receipts only need Ed25519?',
+    win: "Accepted. The rule that keeps honest old receipts valid also lets a quantum attacker mint new 'old' ones.",
+    forge(ctx, secret, c) {
+      const issuedOn = c.date === 'old' ? ctx.migrationDay - 2 : ctx.today;
+      const body: Receipt = { kind: 'receipt', issuer: 'bob', payer: 'mallory', amount: 500, paymentNonce: nonce(), issuedOn };
+      let anchored = '';
+      if (c.anchor === 'yes') anchored = `, anchored in the log (stamped day ${ctx.log.anchor(ctx.crypto.hash(body)).day})`;
+      const verdict = ctx.submit.receipt({ body, sigs: { classical: ctx.crypto.classical.sign(body, secret) } });
+      return { verdict, sent: `receipt from bob, mallory paid 500, dated day ${issuedOn}, derived Ed25519 signature${anchored}` };
     },
   },
 ];

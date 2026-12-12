@@ -19,14 +19,15 @@ const EXPECT: Record<string, { attack: string; target: string; win: Choices[]; l
   hijack: { attack: 'key-migration-hijack', target: 'strict-hybrid', win: [{ commit: 'no' }, { commit: 'yes' }], lose: [] },
 };
 
-test('levels are in the agreed order, each with an expectation and the defended design as fix', () => {
-  assert.deepEqual(levels.map((l) => l.id), ['warm-up', 'downgrade', 'back-dating', 'hijack']);
+test('levels are in the agreed order (hijack is Level 2, back-dating is the bonus at the end), each with an expectation and the defended design as fix', () => {
+  assert.deepEqual(levels.map((l) => l.id), ['warm-up', 'downgrade', 'hijack', 'back-dating']);
   for (const l of levels) {
     assert.ok(EXPECT[l.id], l.id);
     assert.equal(l.target.id, EXPECT[l.id]!.target, `${l.id} target`);
     assert.equal(l.fix.id, 'defended', `${l.id} fix`);
   }
   assert.deepEqual(levels.filter((l) => l.bonus).map((l) => l.id), ['back-dating']);
+  assert.deepEqual(levels.map((l) => l.tab), ['Warm-up', 'Level 1', 'Level 2', 'Bonus']);
 });
 
 for (const level of levels) {
