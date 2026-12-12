@@ -5,7 +5,9 @@
   "scripts": {
     "harness": "node src/cli.ts",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:web": "esbuild web/game.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=web/dist/game.js",
+    "web": "esbuild web/game.ts --bundle --format=esm --target=es2022 --sourcemap --outdir=web/dist --servedir=web --serve=8787"
   },
   "repository": {
     "type": "git",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   },
   "private": true,

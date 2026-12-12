@@ -10,13 +10,22 @@ import type { Hex } from './crypto.ts';
  * post-quantum keys, because no known quantum algorithm breaks ML-DSA.
  */
 export class QDayOracle {
-  readonly enabled: boolean;
+  #enabled: boolean;
   readonly #vault = new Map<Hex, Hex>(); // classical public key -> secret key
   readonly #seen = new Set<Hex>();
   readonly #calls: { publicKey: Hex; granted: boolean }[] = [];
 
   constructor(enabled: boolean) {
-    this.enabled = enabled;
+    this.#enabled = enabled;
+  }
+
+  get enabled(): boolean {
+    return this.#enabled;
+  }
+
+  /** Flip the Q-day switch (the game does this; the harness fixes it per run). */
+  setEnabled(on: boolean): void {
+    this.#enabled = on;
   }
 
   /** Called by the world when it creates a classical key pair. Not visible to attackers. */
@@ -35,9 +44,9 @@ export class QDayOracle {
 
   /** What the attacker can do with a quantum computer: public key in, private key out. */
   deriveClassicalKey(publicKey: Hex): Hex {
-    const granted = this.enabled && this.#seen.has(publicKey) && this.#vault.has(publicKey);
+    const granted = this.#enabled && this.#seen.has(publicKey) && this.#vault.has(publicKey);
     this.#calls.push({ publicKey, granted });
-    if (!this.enabled) throw new OracleRefused('Q-day is off: no quantum computer yet.');
+    if (!this.#enabled) throw new OracleRefused('Q-day is off: no quantum computer yet.');
     if (!this.#seen.has(publicKey)) throw new OracleRefused('That public key has never appeared in public traffic.');
     const secret = this.#vault.get(publicKey);
     if (!secret) throw new OracleRefused('Not a classical key: post-quantum keys cannot be derived.');

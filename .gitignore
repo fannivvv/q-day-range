@@ -3,3 +3,4 @@ report/
 .env
 .env.*
 .DS_Store
+web/dist/

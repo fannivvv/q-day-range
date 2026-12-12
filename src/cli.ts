@@ -1,5 +1,6 @@
 // npm run harness -- [--qday on|off|both] [--out DIR] [extra-attack-or-target.ts ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -57,7 +58,9 @@ if (dupes.length) {
   process.exit(2);
 }
 
-const report = await runRange(targets, attacks);
+const report = await runRange(targets, attacks, {
+  machine: `${os.cpus()[0]?.model ?? 'unknown CPU'}, ${process.platform} ${process.arch}, Node ${process.version}`,
+});
 console.log(terminalReport(report, { off: values.qday !== 'on', on: values.qday !== 'off' }));
 
 const outDir = resolve(values.out!);

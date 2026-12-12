@@ -1,4 +1,3 @@
-import os from 'node:os';
 import { attackContext, Gateway, type Attack } from '../core/attack.ts';
 import { classical, postQuantum } from '../core/crypto.ts';
 import { OracleRefused } from '../core/oracle.ts';
@@ -19,8 +18,8 @@ export interface TargetResult {
 }
 
 export interface Costs {
-  classical: { name: string; publicKeyBytes: number; signatureBytes: number; signMs: number; verifyMs: number };
-  postQuantum: { name: string; publicKeyBytes: number; signatureBytes: number; signMs: number; verifyMs: number };
+  classical: { name: string; publicKeyBytes: number; signatureBytes: number; signMs: number | null; verifyMs: number | null };
+  postQuantum: { name: string; publicKeyBytes: number; signatureBytes: number; signMs: number | null; verifyMs: number | null };
   method: string;
   machine: string;
   note: string;
@@ -56,7 +55,11 @@ export async function runAttack(target: Target, attack: Attack, qday: boolean): 
   }
 }
 
-export async function runRange(targets: Target[], attacks: Attack[]): Promise<RangeReport> {
+export async function runRange(
+  targets: Target[],
+  attacks: Attack[],
+  options: { machine?: string; timedRuns?: number } = {},
+): Promise<RangeReport> {
   const results: TargetResult[] = [];
   for (const target of targets) {
     const result: TargetResult = { target, attacks: {}, honest: {} };
@@ -78,7 +81,7 @@ export async function runRange(targets: Target[], attacks: Attack[]): Promise<Ra
     generatedAt: new Date().toISOString(),
     attacks,
     results,
-    costs: measureCosts(),
+    costs: measureCosts(options.machine ?? 'not recorded', options.timedRuns ?? TIMED_RUNS),
     assumptions: ASSUMPTIONS,
   };
 }
@@ -86,20 +89,20 @@ export async function runRange(targets: Target[], attacks: Attack[]): Promise<Ra
 const WARMUP_RUNS = 50;
 const TIMED_RUNS = 200;
 
-function measureCosts(): Costs {
+function measureCosts(machine: string, timedRuns: number): Costs {
   const message = { kind: 'payment', from: 'alice', to: 'bob', amount: 1, nonce: 'bench', day: 0 };
   const measure = (scheme: typeof classical | typeof postQuantum) => {
     const keys = scheme.keygen();
-    for (let i = 0; i < WARMUP_RUNS; i++) scheme.verify(scheme.sign(message, keys.secretKey), message, keys.publicKey);
+    for (let i = 0; i < (timedRuns > 0 ? WARMUP_RUNS : 0); i++) scheme.verify(scheme.sign(message, keys.secretKey), message, keys.publicKey);
     const signTimes: number[] = [];
     const verifyTimes: number[] = [];
     let sig = '';
-    for (let i = 0; i < TIMED_RUNS; i++) {
+    for (let i = 0; i < timedRuns; i++) {
       const t = performance.now();
       sig = scheme.sign(message, keys.secretKey);
       signTimes.push(performance.now() - t);
     }
-    for (let i = 0; i < TIMED_RUNS; i++) {
+    for (let i = 0; i < timedRuns; i++) {
       const t = performance.now();
       if (!scheme.verify(sig, message, keys.publicKey)) throw new Error(`${scheme.name} failed to verify its own signature`);
       verifyTimes.push(performance.now() - t);
@@ -108,16 +111,19 @@ function measureCosts(): Costs {
       name: scheme.name,
       publicKeyBytes: keys.publicKey.length / 2,
       signatureBytes: sig.length / 2,
-      signMs: median(signTimes),
-      verifyMs: median(verifyTimes),
+      signMs: timedRuns > 0 ? median(signTimes) : null,
+      verifyMs: timedRuns > 0 ? median(verifyTimes) : null,
     };
   };
   return {
     classical: measure(classical),
     postQuantum: measure(postQuantum),
-    method: `median of ${TIMED_RUNS} runs after ${WARMUP_RUNS} warm-up runs, in one process, including message encoding`,
-    machine: `${os.cpus()[0]?.model ?? 'unknown CPU'}, ${process.platform} ${process.arch}, Node ${process.version}`,
-    note: 'Both libraries are pure JavaScript (@noble). Ed25519 verification is unusually slow there compared with native code, so these ratios do not carry over to other implementations. The first call in a fresh process is much slower (several ms for ML-DSA-65 signing) because of JavaScript warm-up.',
+    method:
+      timedRuns > 0
+        ? `median of ${timedRuns} runs after ${WARMUP_RUNS} warm-up runs, in one process, including message encoding`
+        : 'not measured here (browser timers are too coarse); run the command-line harness for timings',
+    machine,
+    note: 'Both libraries are pure JavaScript (@noble). Timings vary a lot between JavaScript engines and machines, and native implementations behave differently again, so do not read the ratios as a general comparison of the two schemes. The first call in a fresh process is much slower (several ms for ML-DSA-65 signing) because of JavaScript warm-up. Sizes are fixed by the standards and hold for any implementation.',
   };
 }
 

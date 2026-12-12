@@ -14,6 +14,8 @@ const HONEST_LABEL: Record<HonestOutcome, string> = {
   'unexpected-rejection': 'REJECTED (unexpected)',
 };
 
+const ms = (x: number | null) => (x === null ? 'not measured' : `${x} ms`);
+
 // ---------- terminal ----------
 
 function table(header: string[], rows: string[][]): string {
@@ -49,8 +51,8 @@ export function terminalReport(report: RangeReport, modes: { off: boolean; on: b
   const c = report.costs;
   out.push(
     'COST',
-    `  ${c.classical.name}: signature ${c.classical.signatureBytes} B, public key ${c.classical.publicKeyBytes} B, sign ${c.classical.signMs} ms, verify ${c.classical.verifyMs} ms`,
-    `  ${c.postQuantum.name}: signature ${c.postQuantum.signatureBytes} B, public key ${c.postQuantum.publicKeyBytes} B, sign ${c.postQuantum.signMs} ms, verify ${c.postQuantum.verifyMs} ms`,
+    `  ${c.classical.name}: signature ${c.classical.signatureBytes} B, public key ${c.classical.publicKeyBytes} B, sign ${ms(c.classical.signMs)}, verify ${ms(c.classical.verifyMs)}`,
+    `  ${c.postQuantum.name}: signature ${c.postQuantum.signatureBytes} B, public key ${c.postQuantum.publicKeyBytes} B, sign ${ms(c.postQuantum.signMs)}, verify ${ms(c.postQuantum.verifyMs)}`,
     `  Timing: ${c.method}.`,
     `  Machine: ${c.machine}.`,
     `  Note: ${c.note}`,
@@ -78,7 +80,7 @@ function honestCell(outcome: HonestOutcome, reason: string): string {
   return `<td class="${cls}">${esc(HONEST_LABEL[outcome])}<small>${esc(reason)}</small></td>`;
 }
 
-export function htmlReport(report: RangeReport): string {
+export function htmlReportBody(report: RangeReport): string {
   const attackTable = (mode: 'qdayOff' | 'qdayOn') => `
     <table>
       <thead><tr><th>Design</th>${report.attacks.map((a) => `<th title="${esc(a.description)}">${esc(a.name)}</th>`).join('')}</tr></thead>
@@ -111,31 +113,9 @@ export function htmlReport(report: RangeReport): string {
 
   const c = report.costs;
   const costRow = (x: typeof c.classical) =>
-    `<tr><th>${esc(x.name)}</th><td>${x.signatureBytes} B</td><td>${x.publicKeyBytes} B</td><td>${x.signMs} ms</td><td>${x.verifyMs} ms</td></tr>`;
+    `<tr><th>${esc(x.name)}</th><td>${x.signatureBytes} B</td><td>${x.publicKeyBytes} B</td><td>${ms(x.signMs)}</td><td>${ms(x.verifyMs)}</td></tr>`;
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Q-Day Range report</title>
-<style>
-  :root { color-scheme: light dark; --bad: #b42318; --limit: #8a6100; --muted: #6b7280; }
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
-  h1 { margin-bottom: 0; }
-  .meta { color: var(--muted); margin-top: .25rem; }
-  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1.5rem; }
-  th, td { border: 1px solid #d0d5dd; padding: .5rem .6rem; text-align: left; vertical-align: top; }
-  thead th { background: color-mix(in srgb, currentColor 6%, transparent); }
-  td small { display: block; color: var(--muted); font-size: .8em; margin-top: .2rem; }
-  td.bad { color: var(--bad); font-weight: 600; }
-  td.limit { color: var(--limit); font-weight: 600; }
-  .design { border-top: 1px solid #d0d5dd; padding-top: .5rem; }
-  .limit-note { color: var(--limit); }
-  .assumptions li { margin-bottom: .3rem; }
-</style>
-</head>
-<body>
+  return `
 <h1>Q-Day Range report</h1>
 <p class="meta">Attack suite v${esc(report.suiteVersion)} · generated ${esc(report.generatedAt)} · no quantum hardware used</p>
 
@@ -164,7 +144,36 @@ ${designs}
 
 <h2>Assumptions</h2>
 <ul class="assumptions">${report.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
-</body>
+`;
+}
+
+export const REPORT_CSS = `
+  :root { color-scheme: light dark; --bad: #b42318; --limit: #8a6100; --muted: #6b7280; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { margin-bottom: 0; }
+  .meta { color: var(--muted); margin-top: .25rem; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1.5rem; }
+  th, td { border: 1px solid #d0d5dd; padding: .5rem .6rem; text-align: left; vertical-align: top; }
+  thead th { background: color-mix(in srgb, currentColor 6%, transparent); }
+  td small { display: block; color: var(--muted); font-size: .8em; margin-top: .2rem; }
+  td.bad { color: var(--bad); font-weight: 600; }
+  td.limit { color: var(--limit); font-weight: 600; }
+  .design { border-top: 1px solid #d0d5dd; padding-top: .5rem; }
+  .limit-note { color: var(--limit); }
+  .assumptions li { margin-bottom: .3rem; }
+`;
+
+export function htmlReport(report: RangeReport): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-Day Range report</title>
+<style>${REPORT_CSS}</style>
+</head>
+<body>
+${htmlReportBody(report)}</body>
 </html>
 `;
 }
