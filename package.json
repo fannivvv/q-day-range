@@ -1,0 +1,33 @@
+{
+  "name": "q-day-range",
+  "version": "0.1.0",
+  "description": "Attack post-quantum migration designs for agent payments as if Q-day had already happened.",
+  "scripts": {
+    "harness": "node src/cli.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fannivvv/q-day-range.git"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/fannivvv/q-day-range/issues"
+  },
+  "homepage": "https://github.com/fannivvv/q-day-range#readme",
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "0.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  }
+}
