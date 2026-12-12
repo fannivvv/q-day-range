@@ -66,3 +66,7 @@ examples/      plug-in attacks outside the suite
 templates/     start here to write an attack
 test/          expectations for every attack x design, honest traffic, NIST vectors
 ```
+
+## Licence
+
+All rights reserved for now. An open-source licence is planned.
