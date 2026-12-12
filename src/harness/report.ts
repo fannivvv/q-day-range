@@ -51,6 +51,9 @@ export function terminalReport(report: RangeReport, modes: { off: boolean; on: b
     'COST',
     `  ${c.classical.name}: signature ${c.classical.signatureBytes} B, public key ${c.classical.publicKeyBytes} B, sign ${c.classical.signMs} ms, verify ${c.classical.verifyMs} ms`,
     `  ${c.postQuantum.name}: signature ${c.postQuantum.signatureBytes} B, public key ${c.postQuantum.publicKeyBytes} B, sign ${c.postQuantum.signMs} ms, verify ${c.postQuantum.verifyMs} ms`,
+    `  Timing: ${c.method}.`,
+    `  Machine: ${c.machine}.`,
+    `  Note: ${c.note}`,
     '',
     'ASSUMPTIONS',
     ...report.assumptions.map((a) => `  - ${a}`),
@@ -151,9 +154,11 @@ ${designs}
 
 <h2>Cost</h2>
 <table>
-  <thead><tr><th>Scheme</th><th>Signature</th><th>Public key</th><th>Sign</th><th>Verify</th></tr></thead>
+  <thead><tr><th>Scheme</th><th>Signature</th><th>Public key</th><th>Sign (median)</th><th>Verify (median)</th></tr></thead>
   <tbody>${costRow(c.classical)}${costRow(c.postQuantum)}</tbody>
 </table>
+<p class="meta">Timing: ${esc(c.method)}. Machine: ${esc(c.machine)}.</p>
+<p class="meta">${esc(c.note)}</p>
 
 <h2>Assumptions</h2>
 <ul class="assumptions">${report.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>

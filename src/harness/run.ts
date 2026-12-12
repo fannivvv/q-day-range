@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { attackContext, Gateway, type Attack } from '../core/attack.ts';
 import { classical, postQuantum } from '../core/crypto.ts';
 import { OracleRefused } from '../core/oracle.ts';
@@ -20,6 +21,9 @@ export interface TargetResult {
 export interface Costs {
   classical: { name: string; publicKeyBytes: number; signatureBytes: number; signMs: number; verifyMs: number };
   postQuantum: { name: string; publicKeyBytes: number; signatureBytes: number; signMs: number; verifyMs: number };
+  method: string;
+  machine: string;
+  note: string;
 }
 
 export interface RangeReport {
@@ -79,26 +83,47 @@ export async function runRange(targets: Target[], attacks: Attack[]): Promise<Ra
   };
 }
 
-function measureCosts(rounds = 20): Costs {
+const WARMUP_RUNS = 50;
+const TIMED_RUNS = 200;
+
+function measureCosts(): Costs {
   const message = { kind: 'payment', from: 'alice', to: 'bob', amount: 1, nonce: 'bench', day: 0 };
   const measure = (scheme: typeof classical | typeof postQuantum) => {
     const keys = scheme.keygen();
-    let sig = scheme.sign(message, keys.secretKey); // warm-up
-    scheme.verify(sig, message, keys.publicKey);
-    const t0 = performance.now();
-    for (let i = 0; i < rounds; i++) sig = scheme.sign(message, keys.secretKey);
-    const t1 = performance.now();
-    for (let i = 0; i < rounds; i++) scheme.verify(sig, message, keys.publicKey);
-    const t2 = performance.now();
+    for (let i = 0; i < WARMUP_RUNS; i++) scheme.verify(scheme.sign(message, keys.secretKey), message, keys.publicKey);
+    const signTimes: number[] = [];
+    const verifyTimes: number[] = [];
+    let sig = '';
+    for (let i = 0; i < TIMED_RUNS; i++) {
+      const t = performance.now();
+      sig = scheme.sign(message, keys.secretKey);
+      signTimes.push(performance.now() - t);
+    }
+    for (let i = 0; i < TIMED_RUNS; i++) {
+      const t = performance.now();
+      if (!scheme.verify(sig, message, keys.publicKey)) throw new Error(`${scheme.name} failed to verify its own signature`);
+      verifyTimes.push(performance.now() - t);
+    }
     return {
       name: scheme.name,
       publicKeyBytes: keys.publicKey.length / 2,
       signatureBytes: sig.length / 2,
-      signMs: round((t1 - t0) / rounds),
-      verifyMs: round((t2 - t1) / rounds),
+      signMs: median(signTimes),
+      verifyMs: median(verifyTimes),
     };
   };
-  return { classical: measure(classical), postQuantum: measure(postQuantum) };
+  return {
+    classical: measure(classical),
+    postQuantum: measure(postQuantum),
+    method: `median of ${TIMED_RUNS} runs after ${WARMUP_RUNS} warm-up runs, in one process, including message encoding`,
+    machine: `${os.cpus()[0]?.model ?? 'unknown CPU'}, ${process.platform} ${process.arch}, Node ${process.version}`,
+    note: 'Both libraries are pure JavaScript (@noble). Ed25519 verification is unusually slow there compared with native code, so these ratios do not carry over to other implementations. The first call in a fresh process is much slower (several ms for ML-DSA-65 signing) because of JavaScript warm-up.',
+  };
 }
 
-const round = (x: number) => Math.round(x * 100) / 100;
+function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  const m = s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+  return Math.round(m * 1000) / 1000;
+}
