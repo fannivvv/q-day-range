@@ -350,3 +350,15 @@ body { line-height: 1.65; }
 
 .step.todo details.step-line > summary { color: var(--muted); }
 .step.peek .step-body { opacity: 1; }
+
+/* ---------- logo ---------- */
+.logo { display: inline-block; line-height: 0; }
+.logo svg { width: 100%; height: 100%; display: block; }
+.brand { display: inline-flex; align-items: center; gap: .55rem; }
+.brand-mark { width: 22px; height: 22px; }
+.hero-logo { position: absolute; top: 2.2rem; right: 2.4rem; width: 168px; height: 168px;
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--acc) 30%, transparent)); }
+.hero-logo .logo-ring { transform-origin: 60px 60px; animation: logo-spin 40s linear infinite; }
+@keyframes logo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hero-logo .logo-ring { animation: none; } }
+@media (max-width: 860px) { .hero-logo { display: none; } }

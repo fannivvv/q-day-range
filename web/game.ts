@@ -12,6 +12,25 @@ import type { LogRecord } from '../src/core/world.ts';
 
 type Child = Node | string | null | undefined | false;
 
+/** The Q-Day Range mark: a Q whose tail is a crosshair, inside the dashed "cracking" ring. */
+const LOGO_SVG = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Q-Day Range logo">
+  <g class="logo-ring" fill="none" stroke="#c39bff" stroke-width="3" stroke-linecap="round">
+    <circle cx="60" cy="60" r="52" stroke-dasharray="20 9" opacity=".85"/>
+  </g>
+  <g stroke="#c39bff" stroke-width="3" stroke-linecap="round">
+    <path d="M60 2v10M60 108v10M2 60h10M108 60h10"/>
+  </g>
+  <path d="M75 86A30 30 0 1 1 86 75" fill="none" stroke="#6cb8ff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M70 70l24 24" stroke="#6cb8ff" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="60" cy="60" r="6" fill="#c39bff"/>
+</svg>`;
+
+function logo(cls: string): HTMLElement {
+  const span = el('span', { class: `logo ${cls}`, 'aria-hidden': 'true' });
+  span.innerHTML = LOGO_SVG; // constant markup, no user input
+  return span;
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   attrs: Record<string, string | boolean | ((e: Event) => void)> = {},
@@ -181,7 +200,7 @@ function nav(): HTMLElement {
   return el(
     'header',
     { class: 'top' },
-    el('button', { class: 'brand', onclick: () => go('intro') }, el('span', { class: 'brand-mark', 'aria-hidden': 'true' }, '◆'), ' Q-DAY RANGE'),
+    el('button', { class: 'brand', onclick: () => go('intro') }, logo('brand-mark'), ' Q-DAY RANGE'),
     el(
       'nav',
       { 'aria-label': 'Sections' },
@@ -334,6 +353,7 @@ function intro(): HTMLElement {
     el(
       'section',
       { class: 'hero band' },
+      logo('hero-logo'),
       el('p', { class: 'kicker' }, '// post-quantum migration · attack range'),
       el('h1', {}, 'Q-Day Range', el('span', { class: 'cursor', 'aria-hidden': 'true' }, '_')),
       el('p', { class: 'lede' }, 'Attack AI-agent payments as if a large quantum computer already existed. No quantum hardware needed: the quantum step is simulated, and everything else is real cryptography.'),
