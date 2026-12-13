@@ -1,5 +1,6 @@
 // The browser game. All logic lives in levels.ts and the harness; this file
-// only draws it.
+// only draws it. Animations are decoration only: every result is computed
+// first, by the real code, and the animation then reveals it.
 import { levels, Session, track, tryFix, type Choices, type ForgeResult, type Level } from './levels.ts';
 import { builtInAttacks } from '../src/attacks/index.ts';
 import { builtInTargets } from '../src/targets/index.ts';
@@ -7,6 +8,7 @@ import { runRange, type AttackRun, type RangeReport } from '../src/harness/run.t
 import { htmlReportBody, REPORT_CSS } from '../src/harness/report.ts';
 import { honestScenarios } from '../src/honest/scenarios.ts';
 import type { Verdict } from '../src/core/types.ts';
+import type { LogRecord } from '../src/core/world.ts';
 
 type Child = Node | string | null | undefined | false;
 
@@ -26,12 +28,16 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const short = (hex: string) => `${hex.slice(0, 10)}…`;
-/** The player's choices in words, e.g. "ML-DSA signature: Leave it off, like an older client". */
-const describeChoices = (level: Level, choices: Choices) =>
-  level.fields.map((f) => `${f.label}: ${f.options.find((o) => o.value === choices[f.id])?.label ?? choices[f.id]}`).join(' · ');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** "Level 1: downgrade" -> "Downgrade" (the tab already says "Level 1"). */
 const headline = (l: Level) => cap(l.title.replace(/^[^:]+:\s*/, ''));
+/** The player's choices in words, e.g. "ML-DSA signature: Leave it off, like an older client". */
+const describeChoices = (level: Level, choices: Choices) =>
+  level.fields.map((f) => `${f.label}: ${f.options.find((o) => o.value === choices[f.id])?.label ?? choices[f.id]}`).join(' · ');
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Animation timings (ms). Zero when the visitor asks for reduced motion.
+const T = () => (reducedMotion() ? { crack: 0, fly: 0 } : { crack: 1400, fly: 1000 });
 
 // Every verdict carries a word and an icon as well as a colour, so it reads without colour.
 const ICON = { bad: '✗', good: '✓', limit: '!' } as const;
@@ -41,6 +47,10 @@ function badge(kind: keyof typeof ICON, text: string): HTMLElement {
 
 // ---------- state ----------
 
+type LineKind = 'cmd' | 'ok' | 'bad' | 'warn' | 'q' | 'mut';
+interface Line { text: string; kind: LineKind; fresh?: boolean }
+type FeedItem = { kind: 'log'; record: LogRecord; fresh?: boolean } | { kind: 'gateway'; text: string; accepted: boolean; fresh?: boolean };
+
 interface LevelState {
   session: Session;
   choices: Choices;
@@ -48,12 +58,18 @@ interface LevelState {
   attempts: { result: ForgeResult; choices: Choices }[];
   solved: boolean;
   fix?: ForgeResult;
+  term: Line[];
+  feed: FeedItem[];
+  /** The animation to play on the next render only. */
+  anim?: 'crack' | 'send' | 'fix';
 }
 
 const state = {
   view: 'intro' as string,
   levels: new Map<string, LevelState>(),
   solved: new Set<string>(),
+  cracked: new Set<string>(),
+  blocked: new Set<string>(),
   report: null as RangeReport | null,
   reportError: '' as string,
 };
@@ -63,10 +79,30 @@ function levelState(level: Level): LevelState {
   if (!s) {
     const choices: Choices = {};
     for (const f of level.fields) choices[f.id] = f.options[0]!.value;
-    s = { session: new Session(level), choices, attempts: [], solved: false };
+    const session = new Session(level);
+    s = {
+      session,
+      choices,
+      attempts: [],
+      solved: false,
+      term: [],
+      feed: session.world.log.records.map((record) => ({ kind: 'log' as const, record })),
+    };
     state.levels.set(level.id, s);
   }
   return s;
+}
+
+/** Mark everything already shown as old, so only new lines animate. */
+function settle(ls: LevelState): void {
+  for (const l of ls.term) l.fresh = false;
+  for (const f of ls.feed) f.fresh = false;
+}
+
+/** Add any records the attacker's move wrote to the real public log. */
+function pullLog(ls: LevelState): void {
+  const seen = new Set(ls.feed.flatMap((f) => (f.kind === 'log' ? [f.record.seq] : [])));
+  for (const record of ls.session.world.log.records) if (!seen.has(record.seq)) ls.feed.push({ kind: 'log', record, fresh: true });
 }
 
 function resetLevel(level: Level): void {
@@ -96,6 +132,36 @@ async function runReport(): Promise<void> {
   render();
 }
 
+// ---------- pop-ups and confetti ----------
+
+const announcer = el('div', { class: 'sr-only', 'aria-live': 'assertive' });
+
+function popup(kind: 'q' | 'bad' | 'good', title: string, sub: string, delay: number): void {
+  setTimeout(() => {
+    announcer.textContent = `${title}. ${sub}`;
+    if (reducedMotion()) return;
+    const p = el('div', { class: `popup ${kind}`, 'aria-hidden': 'true' }, el('div', {}, title), el('small', {}, sub));
+    document.body.append(p);
+    setTimeout(() => p.remove(), 1700);
+  }, delay);
+}
+
+function confetti(delay: number): void {
+  if (reducedMotion()) return;
+  setTimeout(() => {
+    const colours = ['var(--good)', 'var(--acc)', 'var(--q)', 'var(--lim)'];
+    for (let i = 0; i < 80; i++) {
+      const c = el('i', { class: 'confetti', 'aria-hidden': 'true' });
+      c.style.left = `${Math.random() * 100}vw`;
+      c.style.background = colours[i % colours.length]!;
+      c.style.animationDelay = `${Math.random() * 0.5}s`;
+      c.style.animationDuration = `${1.4 + Math.random() * 0.9}s`;
+      document.body.append(c);
+      setTimeout(() => c.remove(), 3000);
+    }
+  }, delay);
+}
+
 // ---------- shared pieces ----------
 
 function nav(): HTMLElement {
@@ -109,7 +175,7 @@ function nav(): HTMLElement {
   return el(
     'header',
     { class: 'top' },
-    el('button', { class: 'brand', onclick: () => go('intro') }, 'Q-Day Range'),
+    el('button', { class: 'brand', onclick: () => go('intro') }, el('span', { class: 'brand-mark', 'aria-hidden': 'true' }, '◆'), ' Q-DAY RANGE'),
     el(
       'nav',
       { 'aria-label': 'Sections' },
@@ -163,7 +229,7 @@ function resultsGrid(): HTMLElement {
     return el(
       'div',
       { class: 'grid-loading', role: 'status' },
-      state.reportError ? `The harness failed to run: ${state.reportError}` : 'Running every attack against every design in your browser…',
+      state.reportError ? `The harness failed to run: ${state.reportError}` : '$ running every attack against every design in your browser…',
     );
   }
   const total = r.results.length * r.attacks.length;
@@ -238,13 +304,13 @@ function intro(): HTMLElement {
     el(
       'section',
       { class: 'hero' },
-      el('p', { class: 'kicker' }, 'Post-quantum migration · attack range'),
-      el('h1', {}, 'Q-Day Range'),
+      el('p', { class: 'kicker' }, '// post-quantum migration · attack range'),
+      el('h1', {}, 'Q-Day Range', el('span', { class: 'cursor', 'aria-hidden': 'true' }, '_')),
       el('p', { class: 'lede' }, 'Attack AI-agent payments as if a large quantum computer already existed. No quantum hardware needed: the quantum step is simulated, and everything else is real cryptography.'),
       el(
         'p',
         { class: 'row' },
-        el('button', { class: 'primary', onclick: () => go(levels[0]!.id) }, 'Play the warm-up'),
+        el('button', { class: 'primary', onclick: () => go(levels[0]!.id) }, '▶ Play the warm-up'),
         el('button', { onclick: () => go('report') }, 'See the full report'),
         el('a', { href: '#fair', class: 'quiet' }, 'Why the simulation is fair'),
       ),
@@ -257,7 +323,7 @@ function intro(): HTMLElement {
       el('h2', {}, 'Why the simulation is fair'),
       el('p', {}, "The range doesn't run Shor's algorithm. It gives you what the algorithm would give you: once you switch Q-day on, you get the Ed25519 private key for any public key that has appeared in public traffic. You never get an ML-DSA key, because no known quantum algorithm breaks ML-DSA."),
     ),
-    el('h2', {}, 'Play it'),
+    el('h2', {}, 'Missions'),
     el(
       'ol',
       { class: 'level-cards' },
@@ -271,7 +337,7 @@ function intro(): HTMLElement {
             el('span', { class: 'kicker' }, l.tab),
             el('strong', {}, headline(l)),
             el('span', { class: 'muted' }, `Against ${l.target.name}, then against Defended`),
-            state.solved.has(l.id) ? badge('good', 'done') : el('span', { class: 'go' }, 'Play →'),
+            state.solved.has(l.id) ? badge('good', 'done') : el('span', { class: 'go' }, '▶ Play'),
           ),
         ),
       ),
@@ -298,31 +364,71 @@ function intro(): HTMLElement {
   );
 }
 
-// ---------- level ----------
+// ---------- level: the console ----------
 
-function worldPanel(ls: LevelState): HTMLElement {
+function hud(level: Level, ls: LevelState): HTMLElement {
+  const n = levels.length;
+  const stat = (label: string, set: Set<string>) => el('span', {}, `${label} `, el('b', {}, `${set.size}/${n}`));
+  return el(
+    'div',
+    { class: 'hud' },
+    el('div', { class: 'hud-title' }, el('span', { class: 'kicker' }, level.tab), el('h1', {}, headline(level))),
+    el(
+      'label',
+      { class: `switch${ls.session.qday ? ' on' : ''}` },
+      el('input', {
+        type: 'checkbox',
+        role: 'switch',
+        checked: ls.session.qday,
+        onchange: (e) => {
+          const on = (e.target as HTMLInputElement).checked;
+          settle(ls);
+          ls.session.setQday(on);
+          ls.term.push({ text: `$ qday --${on ? 'on' : 'off'}`, kind: 'cmd', fresh: true });
+          ls.term.push(on ? { text: 'quantum computer online', kind: 'q', fresh: true } : { text: 'quantum computer offline', kind: 'mut', fresh: true });
+          track('qday', { level: level.id, on: String(on) });
+          render();
+        },
+      }),
+      el('span', { class: 'track', 'aria-hidden': 'true' }),
+      el('span', { class: 'switch-text' }, ls.session.qday ? 'Q-DAY ON' : 'Q-DAY OFF'),
+    ),
+    el('div', { class: 'score', 'aria-label': 'Progress across all levels' }, stat('Keys cracked', state.cracked), stat('Forgeries landed', state.solved), stat('Blocked by Defended', state.blocked)),
+    el('button', { class: 'reset', onclick: () => resetLevel(level) }, '↺ Reset'),
+  );
+}
+
+function dossier(ls: LevelState, anim: LevelState['anim']): HTMLElement {
   const w = ls.session.world;
   const committed = new Map<string, number>();
-  for (const r of w.log.records) if (r.entry.type === 'commitment') committed.set(r.entry.body.agent, r.day);
+  for (const r of w.log.records) if (r.entry.type === 'commitment' && !committed.has(r.entry.body.agent)) committed.set(r.entry.body.agent, r.day);
   const victim = ls.session.level.victim;
+  const cracked = !!ls.derived?.ok;
   return el(
-    'aside',
-    { class: 'world', 'aria-label': 'The world' },
-    el('h2', {}, 'The world'),
-    el('p', { class: 'muted' }, `Today is day ${w.day}. Migration day was day ${w.migrationDay}.`),
+    'section',
+    { class: 'card', 'aria-label': 'Dossier' },
+    el('h2', {}, 'Dossier', el('span', { class: 'muted' }, ` · day ${w.day}, migration was day ${w.migrationDay}`)),
     el(
       'ul',
       { class: 'agents' },
       ...w.agents().map((name) => {
         const k = w.keysOf(name)!;
         const day = committed.get(name);
+        const isVictim = name === victim;
+        const cls = ['agent', isVictim && 'victim', isVictim && cracked && (anim === 'crack' ? 'cracking' : 'cracked')].filter(Boolean).join(' ');
         return el(
           'li',
-          { class: `agent${name === victim ? ' victim' : ''}` },
-          el('div', { class: 'agent-name' }, cap(name), name === victim && el('span', { class: 'target-tag' }, 'target')),
-          el('div', {}, k.pq ? 'Migrated: Ed25519 + ML-DSA' : 'Not migrated: Ed25519 only'),
-          el('div', { class: 'muted' }, w.oracle.hasSeen(k.classical) ? 'Ed25519 key seen in public' : 'Ed25519 key not seen in public'),
-          el('div', { class: 'muted' }, day === undefined ? 'No key commitment' : `Committed to a future key on day ${day}`),
+          { class: cls, style: `--crack:${T().crack}ms` },
+          el('span', { class: 'ring', 'aria-hidden': 'true' }),
+          el(
+            'div',
+            { class: 'agent-name' },
+            cap(name),
+            isVictim && el('span', { class: 'tag' }, cracked ? 'KEY CRACKED' : 'TARGET'),
+          ),
+          el('div', {}, k.pq ? 'Ed25519 + ML-DSA' : 'Ed25519 only'),
+          el('div', { class: 'muted' }, w.oracle.hasSeen(k.classical) ? 'key seen in public' : 'key not seen in public'),
+          el('div', { class: 'muted' }, day === undefined ? 'no key commitment' : `committed day ${day}`),
         );
       }),
     ),
@@ -347,79 +453,126 @@ function worldPanel(ls: LevelState): HTMLElement {
   );
 }
 
-type StepStatus = 'done' | 'current' | 'todo';
-
-function step(n: number, status: StepStatus, title: string, ...body: Child[]): HTMLElement {
+function feedView(ls: LevelState, delay: number): HTMLElement {
+  const items = ls.feed.map((f) => {
+    const style = f.fresh ? `animation-delay:${delay}ms` : '';
+    if (f.kind === 'log') {
+      const r = f.record;
+      const what = r.entry.type === 'commitment' ? `commitment · ${r.entry.body.agent} → key ${short(r.entry.body.pqKeyDigest)}` : `anchor · ${short(r.entry.digest)}`;
+      return el('li', { class: `log${f.fresh ? ' fresh' : ''}`, style }, el('span', { class: 'muted' }, `#${r.seq} day ${r.day} `), what, el('span', { class: 'hash' }, ` hash ${r.hash.slice(0, 8)}`));
+    }
+    return el(
+      'li',
+      { class: `gw${f.fresh ? ' fresh' : ''}`, style },
+      el('span', { class: 'muted' }, 'gateway '),
+      f.accepted ? badge('bad', 'accepted') : badge('good', 'rejected'),
+      ` ${f.text}`,
+    );
+  });
   return el(
-    'li',
-    { class: `step ${status}` },
-    el('div', { class: 'step-marker', 'aria-hidden': 'true' }, status === 'done' ? '✓' : String(n)),
-    el('div', { class: 'step-body' }, el('h3', {}, title, status === 'done' && el('span', { class: 'sr-only' }, ' (done)')), ...body),
+    'section',
+    { class: 'card feed', 'aria-label': 'Live feed' },
+    el('h2', {}, 'Live feed', el('span', { class: 'muted' }, ' · public log (hash-chained) + gateway')),
+    el('ol', { class: 'feed-list' }, ...items),
+  );
+}
+
+function lane(label: string, gateway: string, result: ForgeResult | undefined, animate: boolean): HTMLElement {
+  const t = T();
+  return el(
+    'div',
+    { class: `lane${animate ? ' animate' : ''}`, style: `--fly:${t.fly}ms`, 'aria-hidden': 'true' },
+    el('span', { class: 'end a' }, 'MALLORY'),
+    animate && el('span', { class: 'packet' }, label),
+    result && el('span', { class: `stamp ${result.verdict.accepted ? 'bad' : 'good'}` }, result.verdict.accepted ? '✗ ACCEPTED' : '✓ REJECTED'),
+    el('span', { class: 'end g' }, 'GATEWAY', el('small', {}, gateway)),
   );
 }
 
 function levelView(level: Level): HTMLElement {
   const ls = levelState(level);
+  const anim = ls.anim;
+  ls.anim = undefined; // play once; later renders show the settled state
+  const t = T();
   const qday = ls.session.qday;
   const derivedOk = !!ls.derived?.ok;
   const failed = ls.attempts.filter((a) => !a.result.verdict.accepted).length;
   const latest = ls.attempts.at(-1);
   const winning = ls.attempts.find((a) => a.result.verdict.accepted);
   const victim = cap(level.victim);
-
-  // Steps are guided (the next one is highlighted) but never locked, except where
-  // the game needs an earlier result: you can't send without a key, or replay a win you haven't had.
-  const done = [qday, derivedOk, ls.solved, !!ls.fix];
-  const current = done.indexOf(false);
-  const status = (i: number): StepStatus => (done[i] ? 'done' : i === current ? 'current' : 'todo');
   const next = levels[levels.indexOf(level) + 1];
+  const objective = level.brief.at(-1)!;
 
-  const s1 = step(
-    1,
-    status(0),
-    'Switch on Q-day',
+  // Guided, never locked: the checklist shows what's next, and only actions
+  // that need an earlier result (a key, a win) wait for it.
+  const checks: [boolean, string][] = [
+    [qday, 'Switch Q-day on'],
+    [derivedOk, `Crack ${victim}'s Ed25519 key`],
+    [ls.solved, 'Land a forgery'],
+    [!!ls.fix, 'Replay it against Defended'],
+  ];
+  const current = checks.findIndex(([done]) => !done);
+
+  const lineDelay = (i: number, base: number) => (ls.term[i]!.fresh ? `animation-delay:${base}ms` : '');
+  const termBase = anim === 'crack' ? t.crack : anim === 'send' || anim === 'fix' ? t.fly : 0;
+
+  const consoleCard = el(
+    'section',
+    { class: 'card console', 'aria-label': 'Console' },
+    el('h2', {}, 'Console'),
     el(
-      'label',
-      { class: 'switch' },
-      el('input', {
-        type: 'checkbox',
-        role: 'switch',
-        checked: qday,
-        onchange: (e) => {
-          ls.session.setQday((e.target as HTMLInputElement).checked);
-          track('qday', { level: level.id, on: String(ls.session.qday) });
-          render();
-        },
-      }),
-      el('span', { class: 'track', 'aria-hidden': 'true' }),
-      el('span', {}, qday ? 'Q-day is ON: the attacker has a quantum computer' : 'Q-day is off: no quantum computer yet'),
+      'ol',
+      { class: 'checklist' },
+      ...checks.map(([done, text], i) =>
+        el('li', { class: done ? 'done' : i === current ? 'current' : '' }, el('span', { class: 'box', 'aria-hidden': 'true' }, done ? '✓' : i === current ? '▸' : ' '), text, done && el('span', { class: 'sr-only' }, ' (done)')),
+      ),
     ),
+    el(
+      'div',
+      { class: 'term', role: 'log', 'aria-live': 'polite' },
+      ls.term.length === 0 && el('div', { class: 'line mut' }, '$ awaiting orders…'),
+      ...ls.term.map((l, i) =>
+        el('div', { class: `line ${l.kind}${l.fresh ? ' fresh' : ''}`, style: l.kind === 'cmd' ? '' : lineDelay(i, termBase) }, l.text),
+      ),
+    ),
+    el('div', { class: `qbar${anim === 'crack' && derivedOk ? ' run' : derivedOk ? ' full' : ''}`, style: `--crack:${t.crack}ms`, 'aria-hidden': 'true' }, el('i', {})),
+    el(
+      'p',
+      { class: 'row' },
+      el(
+        'button',
+        {
+          class: derivedOk ? '' : 'primary',
+          onclick: () => {
+            settle(ls);
+            const r = ls.session.derive();
+            const pk = ls.session.world.keysOf(level.victim)!.classical;
+            ls.term.push({ text: `$ qpu crack --target ${level.victim} --scheme ed25519`, kind: 'cmd', fresh: true });
+            ls.term.push({ text: `loading public key ${short(pk)}`, kind: 'mut', fresh: true });
+            if (r.ok) {
+              ls.derived = { ok: true, text: `Private key recovered: ${short(r.secret)}` };
+              ls.term.push({ text: `✓ Private key recovered: ${short(r.secret)}`, kind: 'ok', fresh: true });
+              ls.anim = 'crack';
+              if (!state.cracked.has(level.id)) popup('q', '⚡ KEY CRACKED', `${victim}'s Ed25519 private key`, t.crack);
+              state.cracked.add(level.id);
+            } else {
+              ls.derived = { ok: false, text: `Refused: ${r.reason}` };
+              ls.term.push({ text: `✗ Refused: ${r.reason}`, kind: 'warn', fresh: true });
+            }
+            track('derive', { level: level.id, ok: String(r.ok) });
+            render();
+          },
+        },
+        `▶ ${derivedOk ? 'Run the quantum computer again' : `Run the quantum computer on ${victim}'s key`}`,
+      ),
+    ),
+    !ls.solved && (failed >= 2 || (ls.derived && !ls.derived.ok)) && el('p', { class: 'hint' }, el('strong', {}, 'Hint: '), level.hint),
   );
 
-  const s2 = step(
-    2,
-    status(1),
-    `Break ${victim}'s key`,
-    el('p', { class: 'muted' }, `Run the quantum computer on ${victim}'s Ed25519 public key to get the private key.`),
-    el(
-      'button',
-      {
-        onclick: () => {
-          const r = ls.session.derive();
-          ls.derived = r.ok ? { ok: true, text: `Private key recovered: ${short(r.secret)}` } : { ok: false, text: `Refused: ${r.reason}` };
-          track('derive', { level: level.id, ok: String(r.ok) });
-          render();
-        },
-      },
-      derivedOk ? 'Run it again' : 'Run the quantum computer',
-    ),
-    ls.derived && el('p', { class: 'result-line' }, ls.derived.ok ? badge('good', ls.derived.text) : badge('limit', ls.derived.text)),
-  );
-
-  const s3 = step(
-    3,
-    status(2),
-    'Forge and send',
+  const payloadCard = el(
+    'section',
+    { class: 'card payload', 'aria-label': 'Payload' },
+    el('h2', {}, 'Payload'),
     ...level.fields.map((f) =>
       el(
         'fieldset',
@@ -446,34 +599,42 @@ function levelView(level: Level): HTMLElement {
     el(
       'button',
       {
-        class: 'primary',
+        class: derivedOk && !ls.solved ? 'primary' : '',
         disabled: !derivedOk,
         onclick: () => {
+          settle(ls);
           const choices = { ...ls.choices };
           const result = ls.session.forge(choices);
           ls.attempts.push({ result, choices });
-          track('attempt', { level: level.id, accepted: String(result.verdict.accepted) });
-          if (result.verdict.accepted && !ls.solved) {
+          const v = result.verdict;
+          ls.term.push({ text: `$ send ${result.sent}`, kind: 'cmd', fresh: true });
+          ls.term.push({ text: `${v.accepted ? '✗ ACCEPTED' : '✓ REJECTED'} by ${level.target.name}: ${v.reason}`, kind: v.accepted ? 'bad' : 'ok', fresh: true });
+          pullLog(ls);
+          ls.feed.push({ kind: 'gateway', text: `${level.target.name} · ${result.sent.split(',')[0]}`, accepted: v.accepted, fresh: true });
+          ls.anim = 'send';
+          track('attempt', { level: level.id, accepted: String(v.accepted) });
+          if (v.accepted && !ls.solved) {
             ls.solved = true;
             state.solved.add(level.id);
             track('solve', { level: level.id });
+            popup('bad', '✗ FORGERY LANDED', `${level.target.name} accepted it`, t.fly + 100);
           }
           render();
         },
       },
-      derivedOk ? 'Send it' : 'Send it (break the key first)',
+      derivedOk ? '▶ Send it' : '▶ Send it (crack the key first)',
     ),
+    latest && lane(resultLabel(latest.result), level.target.name, latest.result, anim === 'send'),
     latest &&
       el(
         'div',
-        { class: 'attempt', 'aria-live': 'polite' },
+        { class: `attempt${anim === 'send' ? ' reveal' : ''}`, style: `--fly:${t.fly}ms` },
         el('p', { class: 'attempt-label' }, `Attempt ${ls.attempts.length}`, el('span', { class: 'muted' }, ` · ${describeChoices(level, latest.choices)}`)),
         verdictCard(latest.result.verdict),
         el('p', { class: 'sent' }, `You sent: ${latest.result.sent}`),
         latest.result.followUp && el('p', { class: 'follow' }, latest.result.followUp),
         !latest.result.verdict.accepted && winning && level.repeatNote && el('p', { class: 'hint' }, el('strong', {}, 'Why it failed this time: '), level.repeatNote),
       ),
-    !ls.solved && (failed >= 2 || (ls.derived && !ls.derived.ok)) && el('p', { class: 'hint' }, el('strong', {}, 'Hint: '), level.hint),
     ls.attempts.length > 1 &&
       el(
         'details',
@@ -483,22 +644,16 @@ function levelView(level: Level): HTMLElement {
           'ol',
           {},
           ...ls.attempts.map(({ result, choices }, i) =>
-            el(
-              'li',
-              {},
-              el('strong', {}, `Attempt ${i + 1} `),
-              result.verdict.accepted ? badge('bad', 'got through') : badge('good', 'held'),
-              el('div', {}, describeChoices(level, choices)),
-            ),
+            el('li', {}, el('strong', {}, `Attempt ${i + 1} `), result.verdict.accepted ? badge('bad', 'got through') : badge('good', 'held'), el('div', {}, describeChoices(level, choices))),
           ),
         ),
       ),
   );
 
-  const s4 = step(
-    4,
-    status(3),
-    'Try it against the defended design',
+  const defendedCard = el(
+    'section',
+    { class: `card defended${ls.solved ? '' : ' locked'}`, 'aria-label': 'Against the defended design' },
+    el('h2', {}, 'Against the defended design'),
     !ls.solved && el('p', { class: 'muted' }, 'Unlocks once a forgery gets through.'),
     ls.solved && el('p', { class: 'win' }, level.win),
     ls.solved && el('p', {}, level.fixIntro),
@@ -509,14 +664,32 @@ function levelView(level: Level): HTMLElement {
         {
           class: 'primary',
           onclick: () => {
+            settle(ls);
             ls.fix = tryFix(level, winning!.choices); // replay exactly what worked
-            track('fix', { level: level.id, held: String(!ls.fix.verdict.accepted) });
+            const v = ls.fix.verdict;
+            ls.term.push({ text: `$ replay --gateway defended`, kind: 'cmd', fresh: true });
+            ls.term.push({ text: `${v.accepted ? '✗ ACCEPTED' : '✓ REJECTED'} by ${level.fix.name}: ${v.reason}`, kind: v.accepted ? 'bad' : 'ok', fresh: true });
+            ls.feed.push({ kind: 'gateway', text: `${level.fix.name} · same move replayed`, accepted: v.accepted, fresh: true });
+            ls.anim = 'fix';
+            if (!v.accepted) {
+              state.blocked.add(level.id);
+              popup('good', '✓ DEFENDED HELD', v.reason, t.fly + 100);
+              confetti(t.fly + 100);
+            }
+            track('fix', { level: level.id, held: String(!v.accepted) });
             render();
           },
         },
-        'Replay the same move against Defended',
+        '▶ Replay the same move against Defended',
       ),
-    ls.fix && el('div', { class: 'compare' }, verdictCard(winning!.result.verdict, level.target.name), verdictCard(ls.fix.verdict, level.fix.name)),
+    ls.fix && lane(resultLabel(winning!.result), level.fix.name, ls.fix, anim === 'fix'),
+    ls.fix &&
+      el(
+        'div',
+        { class: `compare${anim === 'fix' ? ' reveal' : ''}`, style: `--fly:${t.fly}ms` },
+        verdictCard(winning!.result.verdict, level.target.name),
+        verdictCard(ls.fix.verdict, level.fix.name),
+      ),
     ls.fix &&
       el(
         'p',
@@ -525,30 +698,45 @@ function levelView(level: Level): HTMLElement {
         el('button', { class: 'link', onclick: () => go('report') }, 'See the full report for both'),
         '.',
       ),
-  );
-
-  return el(
-    'main',
-    { class: `level${qday ? ' qday-on' : ''}` },
-    el(
-      'div',
-      { class: 'level-head' },
-      el('div', {}, el('p', { class: 'kicker' }, level.tab), el('h1', {}, headline(level))),
-      el('button', { class: 'reset', onclick: () => resetLevel(level) }, '↺ Reset level'),
-    ),
-    el('p', { class: 'target-line' }, 'Design under attack: ', el('strong', {}, level.target.name)),
-    el('div', { class: 'brief' }, ...level.brief.map((p) => el('p', {}, p))),
-    el('div', { class: 'level-grid' }, el('ol', { class: 'steps' }, s1, s2, s3, s4), worldPanel(ls)),
     ls.fix &&
       el(
         'p',
         { class: 'row next' },
         next
-          ? el('button', { class: 'primary', onclick: () => go(next.id) }, `Next: ${next.tab}, ${headline(next).toLowerCase()}`)
-          : el('button', { class: 'primary', onclick: () => go('report') }, 'See the full report'),
+          ? el('button', { class: 'primary', onclick: () => go(next.id) }, `▶ Next: ${next.tab}, ${headline(next).toLowerCase()}`)
+          : el('button', { class: 'primary', onclick: () => go('report') }, '▶ See the full report'),
         el('button', { onclick: () => resetLevel(level) }, '↺ Play this level again'),
       ),
   );
+
+  return el(
+    'main',
+    { class: `level${qday ? ' qday-on' : ''}` },
+    hud(level, ls),
+    el(
+      'div',
+      { class: 'cols' },
+      el(
+        'div',
+        { class: 'col' },
+        el(
+          'section',
+          { class: 'card brief', 'aria-label': 'Briefing' },
+          el('h2', {}, 'Briefing', el('span', { class: 'muted' }, ` · design under attack: ${level.target.name}`)),
+          ...level.brief.slice(0, -1).map((p) => el('p', {}, p)),
+          el('p', { class: 'objective' }, el('span', { 'aria-hidden': 'true' }, '▸ '), el('strong', {}, 'Objective: '), objective),
+        ),
+        dossier(ls, anim),
+        feedView(ls, termBase),
+      ),
+      el('div', { class: 'col' }, consoleCard, payloadCard, defendedCard),
+    ),
+  );
+}
+
+/** The short label on the flying packet, e.g. "payment alice -> mallory". */
+function resultLabel(r: ForgeResult): string {
+  return r.sent.split(',')[0]!;
 }
 
 // ---------- report ----------
@@ -576,7 +764,9 @@ function render(): void {
   const root = document.getElementById('app')!;
   const level = levels.find((l) => l.id === state.view);
   const view = state.view === 'intro' ? intro() : state.view === 'report' ? reportView() : level ? levelView(level) : intro();
-  root.replaceChildren(nav(), view, footer());
+  root.replaceChildren(nav(), view, footer(), announcer);
+  // Keep the newest feed and console lines in view.
+  for (const box of root.querySelectorAll<HTMLElement>('.term, .feed-list')) box.scrollTop = box.scrollHeight;
 }
 
 // The report's own table styles, scoped to the report view.
