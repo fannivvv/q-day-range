@@ -358,8 +358,8 @@ body { line-height: 1.65; }
 .brand-mark { width: 22px; height: 22px; }
 .hero-top { display: flex; align-items: center; gap: 2rem; }
 .hero-text { flex: 0 1 auto; min-width: 0; }
-.hero-logo-wrap { flex: 1 1 0; display: flex; justify-content: center; align-items: center; }
-.hero-logo { width: 168px; height: 168px; flex: none;
+.hero-logo-wrap { flex: 1 1 0; display: flex; justify-content: center; align-items: center; padding-left: 5rem; }
+.hero-logo { width: 220px; height: 220px; flex: none;
   filter: drop-shadow(0 0 22px color-mix(in srgb, var(--acc) 30%, transparent)); }
 .hero-logo .logo-ring { transform-origin: 60px 60px; animation: logo-spin 40s linear infinite; }
 @keyframes logo-spin { to { transform: rotate(360deg); } }
