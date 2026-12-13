@@ -371,7 +371,7 @@ body { line-height: 1.65; }
 .hero-logo-wrap { position: relative; }
 .play-count { position: absolute; top: calc(50% + 94px - 22px + 4px); left: calc(50% + 2.5rem); /* 2.5rem = half the wrap's left padding */ transform: translateX(calc(-50% + 2px));
   margin: 0; white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: .1rem;
-  padding: .5rem 1.1rem .55rem; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg) 70%, var(--panel)); }
+  padding: .5rem 1.1rem .55rem; border: 1.5px dashed color-mix(in srgb, var(--q) 70%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--bg) 70%, var(--panel)); }
 .play-count strong { font-family: var(--mono); font-size: 1.6rem; line-height: 1.1; color: var(--fg); letter-spacing: .04em; }
 .play-count span { font-family: var(--mono); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 /* Room under the hero text for the play-count box, which hangs below the logo. */
