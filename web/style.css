@@ -371,7 +371,11 @@ body { line-height: 1.65; }
 .hero-logo-wrap { position: relative; }
 .play-count { position: absolute; top: calc(50% + 94px - 22px + 4px); left: calc(50% + 2.5rem); /* 2.5rem = half the wrap's left padding */ transform: translateX(calc(-50% + 2px));
   margin: 0; white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: .1rem;
-  padding: .5rem 1.1rem .55rem; border: 1.5px dashed color-mix(in srgb, var(--q) 70%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--bg) 70%, var(--panel)); }
+  padding: .5rem 1.1rem .55rem; border: none; border-radius: 10px;
+  /* CSS dashes can't be lengthened, so the border is an SVG: white, ~3px thick, 14px dashes. */
+  background:
+    url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='10' ry='10' stroke='white' stroke-width='6' stroke-dasharray='14 9' stroke-linecap='butt'/%3e%3c/svg%3e"),
+    color-mix(in srgb, var(--bg) 70%, var(--panel)); }
 .play-count strong { font-family: var(--mono); font-size: 1.6rem; line-height: 1.1; color: var(--fg); letter-spacing: .04em; }
 .play-count span { font-family: var(--mono); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 /* Room under the hero text for the play-count box, which hangs below the logo. */
