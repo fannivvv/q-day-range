@@ -56,4 +56,7 @@ test('the cost table reports real sizes even when timing is off (as in the brows
     [64, 32, 3309, 1952],
   );
   assert.equal(costs.classical.signMs, null);
+  // With no timings, the footnote must not talk about timings.
+  assert.equal(costs.note, 'Sizes are fixed by the standards and hold for any implementation.');
+  assert.doesNotMatch(costs.note, /ms|timing|warm-up/i);
 });

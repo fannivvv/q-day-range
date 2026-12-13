@@ -125,7 +125,10 @@ function measureCosts(machine: string, timedRuns: number): Costs {
         ? `median of ${timedRuns} runs after ${WARMUP_RUNS} warm-up runs, in one process, including message encoding`
         : 'not measured here (browser timers are too coarse); run the command-line harness for timings',
     machine,
-    note: 'Both libraries are pure JavaScript (@noble). Timings vary a lot between JavaScript engines and machines, and native implementations behave differently again, so do not read the ratios as a general comparison of the two schemes. The first call in a fresh process is much slower (several ms for ML-DSA-65 signing) because of JavaScript warm-up. Sizes are fixed by the standards and hold for any implementation.',
+    note:
+      timedRuns > 0
+        ? 'Both libraries are pure JavaScript (@noble). Timings vary a lot between JavaScript engines and machines, and native implementations behave differently again, so do not read the ratios as a general comparison of the two schemes. The first call in a fresh process is much slower (several ms for ML-DSA-65 signing) because of JavaScript warm-up. Sizes are fixed by the standards and hold for any implementation.'
+        : 'Sizes are fixed by the standards and hold for any implementation.',
   };
 }
 
