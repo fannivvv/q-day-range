@@ -69,7 +69,7 @@ const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Icons as well as colour, so the tables read without colour.
-const icon = (cls: 'bad' | 'ok' | 'limit') => `<span class="icon" aria-hidden="true">${cls === 'bad' ? '✗' : cls === 'ok' ? '✓' : '!'}</span> `;
+const icon = (cls: 'bad' | 'ok' | 'limit') => `<span class="icon" aria-hidden="true">${cls === 'bad' ? '⚡' : cls === 'ok' ? '✓' : '!'}</span> `;
 
 function attackCell(run: AttackRun): string {
   const cls = run.status === 'got-through' || run.status === 'error' ? 'bad' : 'ok';

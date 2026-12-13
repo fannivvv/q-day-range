@@ -40,7 +40,8 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const T = () => (reducedMotion() ? { crack: 0, fly: 0 } : { crack: 1400, fly: 1000 });
 
 // Every verdict carries a word and an icon as well as a colour, so it reads without colour.
-const ICON = { bad: '✗', good: '✓', limit: '!' } as const;
+// 'bad' means the design was broken: the attacker's colour (purple, lightning). 'good' means it held (green, tick).
+const ICON = { bad: '⚡', good: '✓', limit: '!' } as const;
 function badge(kind: keyof typeof ICON, text: string): HTMLElement {
   return el('span', { class: `badge ${kind}` }, el('span', { class: 'icon', 'aria-hidden': 'true' }, ICON[kind]), ` ${text}`);
 }
@@ -149,7 +150,7 @@ function popup(kind: 'q' | 'bad' | 'good', title: string, sub: string, delay: nu
 function confetti(delay: number): void {
   if (reducedMotion()) return;
   setTimeout(() => {
-    const colours = ['var(--good)', 'var(--acc)', 'var(--q)', 'var(--lim)'];
+    const colours = ['var(--good)', 'var(--acc)', 'var(--lim)', '#ffffff'];
     for (let i = 0; i < 80; i++) {
       const c = el('i', { class: 'confetti', 'aria-hidden': 'true' });
       c.style.left = `${Math.random() * 100}vw`;
@@ -209,7 +210,7 @@ function verdictCard(v: Verdict, label?: string): HTMLElement {
       'div',
       { class: 'verdict-head' },
       el('span', { class: 'icon', 'aria-hidden': 'true' }, v.accepted ? ICON.bad : ICON.good),
-      v.accepted ? ' Got through: the design accepted it' : ' Held: the design rejected it',
+      v.accepted ? ' Breach: the design accepted your forgery' : ' Held: the design rejected it',
     ),
     el('div', { class: 'verdict-reason' }, cap(v.reason)),
   );
@@ -237,6 +238,13 @@ function resultsGrid(): HTMLElement {
   return el(
     'div',
     { class: 'results' },
+    el(
+      'p',
+      { class: 'colour-key' },
+      el('span', { class: 'k-att' }, '⚡ got through: the attacker wins'),
+      el('span', { class: 'k-def' }, '✓ held: the defence wins'),
+      el('span', { class: 'k-lim' }, '! known limit'),
+    ),
     el(
       'div',
       { class: 'table-scroll' },
@@ -373,28 +381,21 @@ function hud(level: Level, ls: LevelState): HTMLElement {
     'div',
     { class: 'hud' },
     el('div', { class: 'hud-title' }, el('span', { class: 'kicker' }, level.tab), el('h1', {}, headline(level))),
-    el(
-      'label',
-      { class: `switch${ls.session.qday ? ' on' : ''}` },
-      el('input', {
-        type: 'checkbox',
-        role: 'switch',
-        checked: ls.session.qday,
-        onchange: (e) => {
-          const on = (e.target as HTMLInputElement).checked;
-          settle(ls);
-          ls.session.setQday(on);
-          ls.term.push({ text: `$ qday --${on ? 'on' : 'off'}`, kind: 'cmd', fresh: true });
-          ls.term.push(on ? { text: 'quantum computer online', kind: 'q', fresh: true } : { text: 'quantum computer offline', kind: 'mut', fresh: true });
-          track('qday', { level: level.id, on: String(on) });
-          render();
-        },
-      }),
-      el('span', { class: 'track', 'aria-hidden': 'true' }),
-      el('span', { class: 'switch-text' }, ls.session.qday ? 'Q-DAY ON' : 'Q-DAY OFF'),
-    ),
-    el('div', { class: 'score', 'aria-label': 'Progress across all levels' }, stat('Keys cracked', state.cracked), stat('Forgeries landed', state.solved), stat('Blocked by Defended', state.blocked)),
-    el('button', { class: 'reset', onclick: () => resetLevel(level) }, '↺ Reset'),
+    el('span', { class: `qd-status${ls.session.qday ? ' on' : ''}` }, ls.session.qday ? '● Q-DAY ON' : '○ Q-DAY OFF'),
+    el('div', { class: 'score', 'aria-label': 'Progress across all levels' }, stat('Keys cracked', state.cracked), stat('Breaches', state.solved), stat('Fixes confirmed', state.blocked)),
+    el('button', { class: 'reset', onclick: () => resetLevel(level) }, '↺ Reset level'),
+  );
+}
+
+/** Colour key, shown on every level: one meaning per colour. */
+function colourKey(): HTMLElement {
+  return el(
+    'p',
+    { class: 'colour-key' },
+    el('span', { class: 'k-next' }, '■ your next move'),
+    el('span', { class: 'k-att' }, '■ you, the attacker: breach'),
+    el('span', { class: 'k-def' }, '■ the defence: held'),
+    el('span', { class: 'k-lim' }, '■ hint or known limit'),
   );
 }
 
@@ -420,12 +421,7 @@ function dossier(ls: LevelState, anim: LevelState['anim']): HTMLElement {
           'li',
           { class: cls, style: `--crack:${T().crack}ms` },
           el('span', { class: 'ring', 'aria-hidden': 'true' }),
-          el(
-            'div',
-            { class: 'agent-name' },
-            cap(name),
-            isVictim && el('span', { class: 'tag' }, cracked ? 'KEY CRACKED' : 'TARGET'),
-          ),
+          el('div', { class: 'agent-name' }, cap(name), isVictim && el('span', { class: 'tag' }, cracked ? 'KEY CRACKED' : 'TARGET')),
           el('div', {}, k.pq ? 'Ed25519 + ML-DSA' : 'Ed25519 only'),
           el('div', { class: 'muted' }, w.oracle.hasSeen(k.classical) ? 'key seen in public' : 'key not seen in public'),
           el('div', { class: 'muted' }, day === undefined ? 'no key commitment' : `committed day ${day}`),
@@ -461,13 +457,7 @@ function feedView(ls: LevelState, delay: number): HTMLElement {
       const what = r.entry.type === 'commitment' ? `commitment · ${r.entry.body.agent} → key ${short(r.entry.body.pqKeyDigest)}` : `anchor · ${short(r.entry.digest)}`;
       return el('li', { class: `log${f.fresh ? ' fresh' : ''}`, style }, el('span', { class: 'muted' }, `#${r.seq} day ${r.day} `), what, el('span', { class: 'hash' }, ` hash ${r.hash.slice(0, 8)}`));
     }
-    return el(
-      'li',
-      { class: `gw${f.fresh ? ' fresh' : ''}`, style },
-      el('span', { class: 'muted' }, 'gateway '),
-      f.accepted ? badge('bad', 'accepted') : badge('good', 'rejected'),
-      ` ${f.text}`,
-    );
+    return el('li', { class: `gw${f.fresh ? ' fresh' : ''}`, style }, el('span', { class: 'muted' }, 'gateway '), f.accepted ? badge('bad', 'accepted') : badge('good', 'rejected'), ` ${f.text}`);
   });
   return el(
     'section',
@@ -482,10 +472,32 @@ function lane(label: string, gateway: string, result: ForgeResult | undefined, a
   return el(
     'div',
     { class: `lane${animate ? ' animate' : ''}`, style: `--fly:${t.fly}ms`, 'aria-hidden': 'true' },
-    el('span', { class: 'end a' }, 'MALLORY'),
-    animate && el('span', { class: 'packet' }, label),
-    result && el('span', { class: `stamp ${result.verdict.accepted ? 'bad' : 'good'}` }, result.verdict.accepted ? '✗ ACCEPTED' : '✓ REJECTED'),
+    el('span', { class: 'end a' }, 'YOU (MALLORY)'),
+    animate && el('span', { class: 'packet', onanimationend: (e) => (e.target as HTMLElement).remove() }, label),
+    result && el('span', { class: `stamp ${result.verdict.accepted ? 'bad' : 'good'}` }, result.verdict.accepted ? `${ICON.bad} ACCEPTED` : `${ICON.good} REJECTED`),
     el('span', { class: 'end g' }, 'GATEWAY', el('small', {}, gateway)),
+  );
+}
+
+type StepStatus = 'done' | 'current' | 'todo';
+
+function step(n: number, status: StepStatus, title: string, ...body: Child[]): HTMLElement {
+  return el(
+    'li',
+    { class: `step ${status}`, 'aria-current': status === 'current' ? 'step' : false },
+    el('div', { class: 'step-marker', 'aria-hidden': 'true' }, status === 'done' ? '✓' : String(n)),
+    el(
+      'div',
+      { class: 'step-body' },
+      el(
+        'h3',
+        {},
+        title,
+        status === 'current' && el('span', { class: 'your-move' }, 'YOUR MOVE'),
+        status === 'done' && el('span', { class: 'sr-only' }, ' (done)'),
+      ),
+      ...body,
+    ),
   );
 }
 
@@ -503,76 +515,87 @@ function levelView(level: Level): HTMLElement {
   const next = levels[levels.indexOf(level) + 1];
   const objective = level.brief.at(-1)!;
 
-  // Guided, never locked: the checklist shows what's next, and only actions
-  // that need an earlier result (a key, a win) wait for it.
-  const checks: [boolean, string][] = [
-    [qday, 'Switch Q-day on'],
-    [derivedOk, `Crack ${victim}'s Ed25519 key`],
-    [ls.solved, 'Land a forgery'],
-    [!!ls.fix, 'Replay it against Defended'],
-  ];
-  const current = checks.findIndex(([done]) => !done);
-
-  const lineDelay = (i: number, base: number) => (ls.term[i]!.fresh ? `animation-delay:${base}ms` : '');
+  // Guided, never locked: the current step is lit and holds the one primary
+  // button. Only actions that need an earlier result (a key, a breach) wait.
+  const done = [qday, derivedOk, ls.solved, !!ls.fix];
+  const current = done.indexOf(false);
+  const status = (i: number): StepStatus => (done[i] ? 'done' : i === current ? 'current' : 'todo');
+  const primary = (i: number) => (i === current ? 'primary' : '');
   const termBase = anim === 'crack' ? t.crack : anim === 'send' || anim === 'fix' ? t.fly : 0;
 
-  const consoleCard = el(
-    'section',
-    { class: 'card console', 'aria-label': 'Console' },
-    el('h2', {}, 'Console'),
+  const s1 = step(
+    1,
+    status(0),
+    'Switch on Q-day',
+    el('p', { class: 'muted' }, 'Give yourself a quantum computer.'),
     el(
-      'ol',
-      { class: 'checklist' },
-      ...checks.map(([done, text], i) =>
-        el('li', { class: done ? 'done' : i === current ? 'current' : '' }, el('span', { class: 'box', 'aria-hidden': 'true' }, done ? '✓' : i === current ? '▸' : ' '), text, done && el('span', { class: 'sr-only' }, ' (done)')),
-      ),
-    ),
-    el(
-      'div',
-      { class: 'term', role: 'log', 'aria-live': 'polite' },
-      ls.term.length === 0 && el('div', { class: 'line mut' }, '$ awaiting orders…'),
-      ...ls.term.map((l, i) =>
-        el('div', { class: `line ${l.kind}${l.fresh ? ' fresh' : ''}`, style: l.kind === 'cmd' ? '' : lineDelay(i, termBase) }, l.text),
-      ),
-    ),
-    el('div', { class: `qbar${anim === 'crack' && derivedOk ? ' run' : derivedOk ? ' full' : ''}`, style: `--crack:${t.crack}ms`, 'aria-hidden': 'true' }, el('i', {})),
-    el(
-      'p',
-      { class: 'row' },
-      el(
-        'button',
-        {
-          class: derivedOk ? '' : 'primary',
-          onclick: () => {
-            settle(ls);
-            const r = ls.session.derive();
-            const pk = ls.session.world.keysOf(level.victim)!.classical;
-            ls.term.push({ text: `$ qpu crack --target ${level.victim} --scheme ed25519`, kind: 'cmd', fresh: true });
-            ls.term.push({ text: `loading public key ${short(pk)}`, kind: 'mut', fresh: true });
-            if (r.ok) {
-              ls.derived = { ok: true, text: `Private key recovered: ${short(r.secret)}` };
-              ls.term.push({ text: `✓ Private key recovered: ${short(r.secret)}`, kind: 'ok', fresh: true });
-              ls.anim = 'crack';
-              if (!state.cracked.has(level.id)) popup('q', '⚡ KEY CRACKED', `${victim}'s Ed25519 private key`, t.crack);
-              state.cracked.add(level.id);
-            } else {
-              ls.derived = { ok: false, text: `Refused: ${r.reason}` };
-              ls.term.push({ text: `✗ Refused: ${r.reason}`, kind: 'warn', fresh: true });
-            }
-            track('derive', { level: level.id, ok: String(r.ok) });
-            render();
-          },
+      'label',
+      { class: `switch${qday ? ' on' : ''}` },
+      el('input', {
+        type: 'checkbox',
+        role: 'switch',
+        checked: qday,
+        onchange: (e) => {
+          const on = (e.target as HTMLInputElement).checked;
+          settle(ls);
+          ls.session.setQday(on);
+          ls.term.push({ text: `$ qday --${on ? 'on' : 'off'}`, kind: 'cmd', fresh: true });
+          ls.term.push(on ? { text: 'quantum computer online', kind: 'q', fresh: true } : { text: 'quantum computer offline', kind: 'mut', fresh: true });
+          track('qday', { level: level.id, on: String(on) });
+          render();
         },
-        `▶ ${derivedOk ? 'Run the quantum computer again' : `Run the quantum computer on ${victim}'s key`}`,
-      ),
+      }),
+      el('span', { class: 'track', 'aria-hidden': 'true' }),
+      el('span', { class: 'switch-text' }, qday ? 'Q-day is ON: you have a quantum computer' : 'Q-day is off'),
     ),
-    !ls.solved && (failed >= 2 || (ls.derived && !ls.derived.ok)) && el('p', { class: 'hint' }, el('strong', {}, 'Hint: '), level.hint),
   );
 
-  const payloadCard = el(
-    'section',
-    { class: 'card payload', 'aria-label': 'Payload' },
-    el('h2', {}, 'Payload'),
+  const s2 = step(
+    2,
+    status(1),
+    `Crack ${victim}'s key`,
+    el('p', { class: 'muted' }, `Run the quantum computer on ${victim}'s Ed25519 public key to get the private key.`),
+    el(
+      'button',
+      {
+        class: primary(1),
+        onclick: () => {
+          settle(ls);
+          const r = ls.session.derive();
+          const pk = ls.session.world.keysOf(level.victim)!.classical;
+          ls.term.push({ text: `$ qpu crack --target ${level.victim} --scheme ed25519`, kind: 'cmd', fresh: true });
+          ls.term.push({ text: `loading public key ${short(pk)}`, kind: 'mut', fresh: true });
+          if (r.ok) {
+            ls.derived = { ok: true, text: `Private key recovered: ${short(r.secret)}` };
+            ls.term.push({ text: `⚡ Private key recovered: ${short(r.secret)}`, kind: 'q', fresh: true });
+            ls.anim = 'crack';
+            if (!state.cracked.has(level.id)) popup('q', '⚡ KEY CRACKED', `${victim}'s Ed25519 private key`, t.crack);
+            state.cracked.add(level.id);
+          } else {
+            ls.derived = { ok: false, text: `Refused: ${r.reason}` };
+            ls.term.push({ text: `! Refused: ${r.reason}`, kind: 'warn', fresh: true });
+          }
+          track('derive', { level: level.id, ok: String(r.ok) });
+          render();
+        },
+      },
+      `▶ ${derivedOk ? 'Run it again' : 'Run the quantum computer'}`,
+    ),
+    el('div', { class: `qbar${anim === 'crack' && derivedOk ? ' run' : derivedOk ? ' full' : ''}`, style: `--crack:${t.crack}ms`, 'aria-hidden': 'true' }, el('i', {})),
+    ls.derived &&
+      el(
+        'p',
+        { class: `result-line${anim === 'crack' ? ' reveal' : ''}`, style: `--fly:${t.crack}ms` },
+        ls.derived.ok ? el('span', { class: 'badge att' }, `⚡ ${ls.derived.text}`) : badge('limit', ls.derived.text),
+      ),
+    !derivedOk && ls.derived && el('p', { class: 'hint' }, el('strong', {}, 'Hint: '), level.hint),
+  );
+
+  const s3 = step(
+    3,
+    status(2),
+    'Forge and send',
+    el('p', { class: 'muted' }, 'Choose how to build the forged message, then send it to the gateway.'),
     ...level.fields.map((f) =>
       el(
         'fieldset',
@@ -599,7 +622,7 @@ function levelView(level: Level): HTMLElement {
     el(
       'button',
       {
-        class: derivedOk && !ls.solved ? 'primary' : '',
+        class: primary(2),
         disabled: !derivedOk,
         onclick: () => {
           settle(ls);
@@ -608,16 +631,16 @@ function levelView(level: Level): HTMLElement {
           ls.attempts.push({ result, choices });
           const v = result.verdict;
           ls.term.push({ text: `$ send ${result.sent}`, kind: 'cmd', fresh: true });
-          ls.term.push({ text: `${v.accepted ? '✗ ACCEPTED' : '✓ REJECTED'} by ${level.target.name}: ${v.reason}`, kind: v.accepted ? 'bad' : 'ok', fresh: true });
+          ls.term.push({ text: `${v.accepted ? `${ICON.bad} ACCEPTED` : `${ICON.good} REJECTED`} by ${level.target.name}: ${v.reason}`, kind: v.accepted ? 'q' : 'ok', fresh: true });
           pullLog(ls);
-          ls.feed.push({ kind: 'gateway', text: `${level.target.name} · ${result.sent.split(',')[0]}`, accepted: v.accepted, fresh: true });
+          ls.feed.push({ kind: 'gateway', text: `${level.target.name} · ${resultLabel(result)}`, accepted: v.accepted, fresh: true });
           ls.anim = 'send';
           track('attempt', { level: level.id, accepted: String(v.accepted) });
           if (v.accepted && !ls.solved) {
             ls.solved = true;
             state.solved.add(level.id);
             track('solve', { level: level.id });
-            popup('bad', '✗ FORGERY LANDED', `${level.target.name} accepted it`, t.fly + 100);
+            popup('q', `${ICON.bad} BREACH`, `${level.target.name} accepted your forgery`, t.fly + 100);
           }
           render();
         },
@@ -635,6 +658,7 @@ function levelView(level: Level): HTMLElement {
         latest.result.followUp && el('p', { class: 'follow' }, latest.result.followUp),
         !latest.result.verdict.accepted && winning && level.repeatNote && el('p', { class: 'hint' }, el('strong', {}, 'Why it failed this time: '), level.repeatNote),
       ),
+    !ls.solved && failed >= 2 && el('p', { class: 'hint' }, el('strong', {}, 'Hint: '), level.hint),
     ls.attempts.length > 1 &&
       el(
         'details',
@@ -644,17 +668,17 @@ function levelView(level: Level): HTMLElement {
           'ol',
           {},
           ...ls.attempts.map(({ result, choices }, i) =>
-            el('li', {}, el('strong', {}, `Attempt ${i + 1} `), result.verdict.accepted ? badge('bad', 'got through') : badge('good', 'held'), el('div', {}, describeChoices(level, choices))),
+            el('li', {}, el('strong', {}, `Attempt ${i + 1} `), result.verdict.accepted ? badge('bad', 'breach') : badge('good', 'held'), el('div', {}, describeChoices(level, choices))),
           ),
         ),
       ),
   );
 
-  const defendedCard = el(
-    'section',
-    { class: `card defended${ls.solved ? '' : ' locked'}`, 'aria-label': 'Against the defended design' },
-    el('h2', {}, 'Against the defended design'),
-    !ls.solved && el('p', { class: 'muted' }, 'Unlocks once a forgery gets through.'),
+  const s4 = step(
+    4,
+    status(3),
+    'Test the fix',
+    !ls.solved && el('p', { class: 'muted' }, 'Unlocks once you get a forgery through.'),
     ls.solved && el('p', { class: 'win' }, level.win),
     ls.solved && el('p', {}, level.fixIntro),
     ls.solved &&
@@ -662,18 +686,18 @@ function levelView(level: Level): HTMLElement {
       el(
         'button',
         {
-          class: 'primary',
+          class: primary(3),
           onclick: () => {
             settle(ls);
             ls.fix = tryFix(level, winning!.choices); // replay exactly what worked
             const v = ls.fix.verdict;
             ls.term.push({ text: `$ replay --gateway defended`, kind: 'cmd', fresh: true });
-            ls.term.push({ text: `${v.accepted ? '✗ ACCEPTED' : '✓ REJECTED'} by ${level.fix.name}: ${v.reason}`, kind: v.accepted ? 'bad' : 'ok', fresh: true });
+            ls.term.push({ text: `${v.accepted ? `${ICON.bad} ACCEPTED` : `${ICON.good} REJECTED`} by ${level.fix.name}: ${v.reason}`, kind: v.accepted ? 'q' : 'ok', fresh: true });
             ls.feed.push({ kind: 'gateway', text: `${level.fix.name} · same move replayed`, accepted: v.accepted, fresh: true });
             ls.anim = 'fix';
             if (!v.accepted) {
               state.blocked.add(level.id);
-              popup('good', '✓ DEFENDED HELD', v.reason, t.fly + 100);
+              popup('good', `${ICON.good} DEFENDED HELD`, v.reason, t.fly + 100);
               confetti(t.fly + 100);
             }
             track('fix', { level: level.id, held: String(!v.accepted) });
@@ -698,38 +722,56 @@ function levelView(level: Level): HTMLElement {
         el('button', { class: 'link', onclick: () => go('report') }, 'See the full report for both'),
         '.',
       ),
-    ls.fix &&
-      el(
-        'p',
-        { class: 'row next' },
-        next
-          ? el('button', { class: 'primary', onclick: () => go(next.id) }, `▶ Next: ${next.tab}, ${headline(next).toLowerCase()}`)
-          : el('button', { class: 'primary', onclick: () => go('report') }, '▶ See the full report'),
-        el('button', { onclick: () => resetLevel(level) }, '↺ Play this level again'),
-      ),
   );
 
+  const finished = !!ls.fix;
   return el(
     'main',
     { class: `level${qday ? ' qday-on' : ''}` },
     hud(level, ls),
+    colourKey(),
     el(
       'div',
       { class: 'cols' },
       el(
         'div',
-        { class: 'col' },
+        { class: 'col main-col' },
         el(
           'section',
           { class: 'card brief', 'aria-label': 'Briefing' },
           el('h2', {}, 'Briefing', el('span', { class: 'muted' }, ` · design under attack: ${level.target.name}`)),
           ...level.brief.slice(0, -1).map((p) => el('p', {}, p)),
-          el('p', { class: 'objective' }, el('span', { 'aria-hidden': 'true' }, '▸ '), el('strong', {}, 'Objective: '), objective),
+          el('p', { class: 'objective' }, el('strong', {}, 'Objective: '), objective),
         ),
+        el('ol', { class: 'steps' }, s1, s2, s3, s4),
+        finished &&
+          el(
+            'p',
+            { class: 'row next' },
+            next
+              ? el('button', { class: 'primary', onclick: () => go(next.id) }, `▶ Next: ${next.tab}, ${headline(next).toLowerCase()}`)
+              : el('button', { class: 'primary', onclick: () => go('report') }, '▶ See the full report'),
+            el('button', { onclick: () => resetLevel(level) }, '↺ Play this level again'),
+          ),
+      ),
+      el(
+        'aside',
+        { class: 'col side-col', 'aria-label': 'Reference' },
+        el('p', { class: 'side-label' }, 'Reference'),
         dossier(ls, anim),
         feedView(ls, termBase),
+        el(
+          'section',
+          { class: 'card', 'aria-label': 'Console log' },
+          el('h2', {}, 'Console log'),
+          el(
+            'div',
+            { class: 'term', role: 'log' },
+            ls.term.length === 0 && el('div', { class: 'line mut' }, '$ awaiting orders…'),
+            ...ls.term.map((l) => el('div', { class: `line ${l.kind}${l.fresh ? ' fresh' : ''}`, style: l.kind === 'cmd' || !l.fresh ? '' : `animation-delay:${termBase}ms` }, l.text)),
+          ),
+        ),
       ),
-      el('div', { class: 'col' }, consoleCard, payloadCard, defendedCard),
     ),
   );
 }
