@@ -1,7 +1,7 @@
 // The browser game. All logic lives in levels.ts and the harness; this file
 // only draws it. Animations are decoration only: every result is computed
 // first, by the real code, and the animation then reveals it.
-import { levels, Session, track, tryFix, type Choices, type ForgeResult, type Level } from './levels.ts';
+import { levels, Session, setTrackSink, track, tryFix, type Choices, type ForgeResult, type Level } from './levels.ts';
 import { builtInAttacks } from '../src/attacks/index.ts';
 import { builtInTargets } from '../src/targets/index.ts';
 import { runRange, type AttackRun, type RangeReport } from '../src/harness/run.ts';
@@ -9,6 +9,7 @@ import { htmlReportBody, REPORT_CSS } from '../src/harness/report.ts';
 import { honestScenarios } from '../src/honest/scenarios.ts';
 import type { Verdict } from '../src/core/types.ts';
 import type { LogRecord } from '../src/core/world.ts';
+import { counterEventFor, countOnce, fetchCounts, type Counts } from './counter.ts';
 
 type Child = Node | string | null | undefined | false;
 
@@ -96,6 +97,7 @@ const state = {
   blocked: new Set<string>(),
   report: null as RangeReport | null,
   reportError: '' as string,
+  counts: null as Counts | null,
 };
 
 function levelState(level: Level): LevelState {
@@ -222,7 +224,28 @@ function footer(): HTMLElement {
       el('button', { class: 'link', onclick: () => go('intro', 'fair') }, 'Why the simulation is fair'),
       '.',
     ),
+    el('p', {}, "The site keeps an anonymous count of warm-up starts and level wins. Anonymous count only: we don't store IP addresses."),
   );
+}
+
+function playCounts(): HTMLElement {
+  const box = el('p', { class: 'play-counts', id: 'play-counts', 'aria-live': 'polite' });
+  const c = state.counts;
+  if (!c) {
+    box.hidden = true;
+    return box;
+  }
+  const times = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'time' : 'times'}`;
+  box.append(
+    el('span', {}, `The warm-up was started ${times(c['warm-up-started'] ?? 0)}.`),
+    ' ',
+    el(
+      'span',
+      { class: 'muted' },
+      levels.map((l) => `${l.tab} won ${times(c[`won-${l.id}` as keyof Counts] ?? 0)}`).join(' · ') + '.',
+    ),
+  );
+  return box;
 }
 
 function verdictCard(v: Verdict, label?: string): HTMLElement {
@@ -383,6 +406,7 @@ function intro(): HTMLElement {
       el('p', {}, "The range doesn't run Shor's algorithm. It gives you what the algorithm would give you: once you switch Q-day on, you get the Ed25519 private key for any public key that has appeared in public traffic. You never get an ML-DSA key, because no known quantum algorithm breaks ML-DSA."),
     ),
     el('h2', {}, 'Missions'),
+    playCounts(),
     el(
       'ol',
       { class: 'level-cards' },
@@ -930,6 +954,17 @@ function render(): void {
 // The report's own table styles, scoped to the report view.
 document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
 
+setTrackSink((event, data) => {
+  const counted = counterEventFor(event, data);
+  if (counted) countOnce(counted);
+});
+
 render();
 // Let the first screen paint, then run the harness for the grid and the report.
 setTimeout(() => void runReport(), 60);
+// Play counts fill in when they arrive; on localhost or with no store they stay hidden.
+void fetchCounts().then((counts) => {
+  if (!counts) return;
+  state.counts = counts;
+  document.getElementById('play-counts')?.replaceWith(playCounts());
+});

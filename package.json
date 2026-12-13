@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build:web": "esbuild web/game.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=web/dist/game.js",
     "web": "esbuild web/game.ts --bundle --format=esm --target=es2022 --sourcemap --outdir=web/dist --servedir=web --serve=8787",
-    "build:site": "rm -rf site/dist && mkdir -p site/dist && esbuild web/game.ts --bundle --format=esm --target=es2022 --minify --outfile=site/dist/game.js && cp web/index.html web/style.css web/vercel.json site/",
+    "build:site": "rm -rf site/dist && mkdir -p site/dist && esbuild web/game.ts --bundle --format=esm --target=es2022 --minify --outfile=site/dist/game.js && cp web/index.html web/style.css web/vercel.json site/ && rm -rf site/api && mkdir -p site/api && cp web/api/count.ts site/api/",
     "deploy:site": "npm run build:site && vercel deploy site --prod --yes"
   },
   "repository": {

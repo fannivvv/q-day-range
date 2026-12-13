@@ -365,3 +365,7 @@ body { line-height: 1.65; }
 @keyframes logo-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .hero-logo .logo-ring { animation: none; } }
 @media (max-width: 860px) { .hero-logo-wrap { display: none; } }
+
+/* ---------- play counts ---------- */
+.play-counts { font-family: var(--mono); font-size: .82rem; margin: -.4rem 0 1rem; color: var(--fg); }
+.play-counts .muted { color: var(--muted); }

@@ -261,5 +261,14 @@ export function tryFix(level: Level, choices: Choices): ForgeResult {
   return s.forge(choices);
 }
 
-/** Placeholder for the privacy-light play counter. Does nothing yet. */
-export function track(_event: string, _data?: Record<string, string>): void {}
+type TrackSink = (event: string, data?: Record<string, string>) => void;
+let trackSink: TrackSink | undefined;
+
+/** Where track() events go. The browser game sets the anonymous counter; tests set nothing. */
+export function setTrackSink(sink?: TrackSink): void {
+  trackSink = sink;
+}
+
+export function track(event: string, data?: Record<string, string>): void {
+  trackSink?.(event, data);
+}
