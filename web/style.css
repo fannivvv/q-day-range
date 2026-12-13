@@ -295,3 +295,21 @@ footer p { max-width: 95ch; }
 /* keep the cracking ring and cards inside narrow screens */
 .agents > li { min-width: 0; }
 @media (max-width: 640px) { .side-col .agents { grid-template-columns: minmax(0, 1fr); } .agent .ring { inset: -3px; } .side-col { overflow-x: clip; padding: 4px; margin: -4px; } }
+
+/* ---------- less at once: folded steps, one reference tab ---------- */
+.step.todo, .step.done:not(.open) { padding-bottom: .55rem; }
+.step-line { align-self: center; font-family: var(--mono); font-size: .92rem; min-width: 0; }
+.step.todo .step-line { color: var(--muted); opacity: .7; }
+.step.todo .step-marker { opacity: .6; }
+.step.done details.step-line > summary { cursor: pointer; list-style: none; color: var(--fg); padding: .35rem 0; }
+.step.done details.step-line > summary::-webkit-details-marker { display: none; }
+.step.done details.step-line > summary::after { content: '  ▸ show'; color: var(--muted); font-size: .78rem; }
+.step.done details.step-line[open] > summary::after { content: '  ▾ hide'; }
+.step.done details.step-line .step-body { margin-top: .4rem; opacity: 1; }
+.step:not(:last-child)::before { top: 2.2rem; }
+.brief details summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: .82rem; margin-bottom: .4rem; }
+.rtabs { display: flex; gap: .25rem; flex-wrap: wrap; }
+.rtab { font-size: .78rem; padding: .35rem .7rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; }
+.rtab.active { color: var(--fg); background: var(--panel-2); border-color: color-mix(in srgb, var(--acc) 50%, var(--line)); }
+.side-col .term { max-height: 360px; }
+.side-col .feed-list { max-height: 360px; }

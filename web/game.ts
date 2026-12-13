@@ -63,6 +63,8 @@ interface LevelState {
   feed: FeedItem[];
   /** The animation to play on the next render only. */
   anim?: 'crack' | 'send' | 'fix';
+  /** Which reference tab is showing. */
+  refTab: 'dossier' | 'feed' | 'log';
 }
 
 const state = {
@@ -88,6 +90,7 @@ function levelState(level: Level): LevelState {
       solved: false,
       term: [],
       feed: session.world.log.records.map((record) => ({ kind: 'log' as const, record })),
+      refTab: 'dossier',
     };
     state.levels.set(level.id, s);
   }
@@ -479,23 +482,35 @@ function lane(label: string, gateway: string, result: ForgeResult | undefined, a
   );
 }
 
-type StepStatus = 'done' | 'current' | 'todo';
+type StepMode = 'current' | 'open' | 'done' | 'todo';
 
-function step(n: number, status: StepStatus, title: string, ...body: Child[]): HTMLElement {
+/**
+ * current: lit, full content. open: finished but shown in full (you just did it).
+ * done: one line with a tick, click to reopen. todo: title only.
+ */
+function step(n: number, mode: StepMode, title: string, summary: string, ...body: Child[]): HTMLElement {
+  const marker = el('div', { class: 'step-marker', 'aria-hidden': 'true' }, mode === 'done' || mode === 'open' ? '✓' : String(n));
+  if (mode === 'todo') return el('li', { class: 'step todo' }, marker, el('div', { class: 'step-line' }, title));
+  if (mode === 'done')
+    return el(
+      'li',
+      { class: 'step done' },
+      marker,
+      el(
+        'details',
+        { class: 'step-line' },
+        el('summary', {}, title, summary && el('span', { class: 'muted' }, ` · ${summary}`), el('span', { class: 'sr-only' }, ' (done)')),
+        el('div', { class: 'step-body' }, ...body),
+      ),
+    );
   return el(
     'li',
-    { class: `step ${status}`, 'aria-current': status === 'current' ? 'step' : false },
-    el('div', { class: 'step-marker', 'aria-hidden': 'true' }, status === 'done' ? '✓' : String(n)),
+    { class: `step ${mode === 'open' ? 'done open' : 'current'}`, 'aria-current': mode === 'current' ? 'step' : false },
+    marker,
     el(
       'div',
       { class: 'step-body' },
-      el(
-        'h3',
-        {},
-        title,
-        status === 'current' && el('span', { class: 'your-move' }, 'YOUR MOVE'),
-        status === 'done' && el('span', { class: 'sr-only' }, ' (done)'),
-      ),
+      el('h3', {}, title, mode === 'current' && el('span', { class: 'your-move' }, 'YOUR MOVE'), mode === 'open' && el('span', { class: 'sr-only' }, ' (done)')),
       ...body,
     ),
   );
@@ -514,19 +529,24 @@ function levelView(level: Level): HTMLElement {
   const victim = cap(level.victim);
   const next = levels[levels.indexOf(level) + 1];
   const objective = level.brief.at(-1)!;
+  const started = qday || !!ls.derived || ls.attempts.length > 0;
 
   // Guided, never locked: the current step is lit and holds the one primary
   // button. Only actions that need an earlier result (a key, a breach) wait.
   const done = [qday, derivedOk, ls.solved, !!ls.fix];
   const current = done.indexOf(false);
-  const status = (i: number): StepStatus => (done[i] ? 'done' : i === current ? 'current' : 'todo');
+  // Only the current step is open, plus the one you just did (so you see its result).
+  const justActed = anim === 'crack' ? 1 : anim === 'send' ? 2 : anim === 'fix' ? 3 : -1;
+  const mode = (i: number): StepMode =>
+    i === current ? 'current' : done[i] && (i === justActed || (current === -1 && i === 3)) ? 'open' : done[i] ? 'done' : 'todo';
   const primary = (i: number) => (i === current ? 'primary' : '');
   const termBase = anim === 'crack' ? t.crack : anim === 'send' || anim === 'fix' ? t.fly : 0;
 
   const s1 = step(
     1,
-    status(0),
+    mode(0),
     'Switch on Q-day',
+    'Q-day is on',
     el('p', { class: 'muted' }, 'Give yourself a quantum computer.'),
     el(
       'label',
@@ -552,8 +572,9 @@ function levelView(level: Level): HTMLElement {
 
   const s2 = step(
     2,
-    status(1),
+    mode(1),
     `Crack ${victim}'s key`,
+    'key cracked',
     el('p', { class: 'muted' }, `Run the quantum computer on ${victim}'s Ed25519 public key to get the private key.`),
     el(
       'button',
@@ -593,8 +614,9 @@ function levelView(level: Level): HTMLElement {
 
   const s3 = step(
     3,
-    status(2),
+    mode(2),
     'Forge and send',
+    winning ? `breach on attempt ${ls.attempts.indexOf(winning) + 1}` : '',
     el('p', { class: 'muted' }, 'Choose how to build the forged message, then send it to the gateway.'),
     ...level.fields.map((f) =>
       el(
@@ -676,8 +698,9 @@ function levelView(level: Level): HTMLElement {
 
   const s4 = step(
     4,
-    status(3),
+    mode(3),
     'Test the fix',
+    'Defended held',
     !ls.solved && el('p', { class: 'muted' }, 'Unlocks once you get a forgery through.'),
     ls.solved && el('p', { class: 'win' }, level.win),
     ls.solved && el('p', {}, level.fixIntro),
@@ -740,7 +763,9 @@ function levelView(level: Level): HTMLElement {
           'section',
           { class: 'card brief', 'aria-label': 'Briefing' },
           el('h2', {}, 'Briefing', el('span', { class: 'muted' }, ` · design under attack: ${level.target.name}`)),
-          ...level.brief.slice(0, -1).map((p) => el('p', {}, p)),
+          started
+            ? el('details', {}, el('summary', {}, 'Background'), ...level.brief.slice(0, -1).map((p) => el('p', {}, p)))
+            : el('div', {}, ...level.brief.slice(0, -1).map((p) => el('p', {}, p))),
           el('p', { class: 'objective' }, el('strong', {}, 'Objective: '), objective),
         ),
         el('ol', { class: 'steps' }, s1, s2, s3, s4),
@@ -757,20 +782,44 @@ function levelView(level: Level): HTMLElement {
       el(
         'aside',
         { class: 'col side-col', 'aria-label': 'Reference' },
-        el('p', { class: 'side-label' }, 'Reference'),
-        dossier(ls, anim),
-        feedView(ls, termBase),
         el(
-          'section',
-          { class: 'card', 'aria-label': 'Console log' },
-          el('h2', {}, 'Console log'),
-          el(
-            'div',
-            { class: 'term', role: 'log' },
-            ls.term.length === 0 && el('div', { class: 'line mut' }, '$ awaiting orders…'),
-            ...ls.term.map((l) => el('div', { class: `line ${l.kind}${l.fresh ? ' fresh' : ''}`, style: l.kind === 'cmd' || !l.fresh ? '' : `animation-delay:${termBase}ms` }, l.text)),
+          'div',
+          { class: 'rtabs', role: 'tablist', 'aria-label': 'Reference' },
+          ...([
+            ['dossier', 'Dossier'],
+            ['feed', `Live feed (${ls.feed.length})`],
+            ['log', 'Console log'],
+          ] as const).map(([id, label]) =>
+            el(
+              'button',
+              {
+                role: 'tab',
+                class: `rtab${ls.refTab === id ? ' active' : ''}`,
+                'aria-selected': ls.refTab === id ? 'true' : 'false',
+                onclick: () => {
+                  ls.refTab = id;
+                  render();
+                },
+              },
+              label,
+            ),
           ),
         ),
+        ls.refTab === 'dossier'
+          ? dossier(ls, anim)
+          : ls.refTab === 'feed'
+            ? feedView(ls, termBase)
+            : el(
+                'section',
+                { class: 'card', 'aria-label': 'Console log' },
+                el('h2', {}, 'Console log'),
+                el(
+                  'div',
+                  { class: 'term', role: 'log' },
+                  ls.term.length === 0 && el('div', { class: 'line mut' }, '$ awaiting orders…'),
+                  ...ls.term.map((l) => el('div', { class: `line ${l.kind}${l.fresh ? ' fresh' : ''}`, style: l.kind === 'cmd' || !l.fresh ? '' : `animation-delay:${termBase}ms` }, l.text)),
+                ),
+              ),
       ),
     ),
   );
