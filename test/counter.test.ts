@@ -73,7 +73,19 @@ function fakeStore(values: Record<string, number> = {}) {
   };
 }
 
-const post = (body: string) => POST(new Request('https://qdr.example/api/count', { method: 'POST', body }));
+const post = (body: string, origin: string | null = 'https://qdr.example') =>
+  POST(new Request('https://qdr.example/api/count', { method: 'POST', body, headers: origin ? { Origin: origin } : {} }));
+
+test('POST turns away counts from other sites or with no Origin, without touching the store', async () => {
+  const store = fakeStore();
+  try {
+    assert.equal((await post('won-hijack', 'https://evil.example')).status, 403);
+    assert.equal((await post('won-hijack', null)).status, 403);
+    assert.deepEqual(store.commands, []);
+  } finally {
+    store.restore();
+  }
+});
 
 test('POST counts a known event and stores nothing but the number', async () => {
   const store = fakeStore();
@@ -117,9 +129,11 @@ test('with no store configured, the counter says so instead of failing', async (
   assert.equal((await GET()).status, 503);
 });
 
-test('the function never reads request headers, IP addresses or cookies, and never logs', () => {
+test('the function reads no header but Origin, no IP addresses or cookies, and never logs', () => {
   const src = readFileSync(new URL('../web/api/count.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-  assert.doesNotMatch(src, /request\.headers|x-forwarded-for|x-real-ip|cookie|console\./i);
+  const headerReads = [...src.matchAll(/headers\.get\(([^)]*)\)/g)].map((m) => m[1]);
+  assert.deepEqual(headerReads, ["'origin'"]);
+  assert.doesNotMatch(src, /x-forwarded-for|x-real-ip|x-vercel-ip|cookie|user-agent|console\./i);
 });
 
 test('the privacy line is on every view and uses the agreed wording', () => {

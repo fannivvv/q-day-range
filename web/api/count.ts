@@ -1,8 +1,9 @@
 // Anonymous play counter for the Q-Day Range site (a Vercel Function).
 //
 // It stores one number per event name and nothing else: no IP address, no
-// cookie, no user agent, no timestamp, no identifier of any kind. It never
-// reads request headers and never logs.
+// cookie, no user agent, no timestamp, no identifier of any kind. The only
+// request header it reads is Origin, to turn away counts sent from other
+// websites. It never logs.
 //
 // POST /api/count   body: an event name from EVENTS, as plain text  -> 204
 // GET  /api/count   -> { counts: { [event]: number } }
@@ -52,7 +53,19 @@ const json = (data: unknown, status = 200, cache = 'no-store'): Response =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': cache },
   });
 
+/** True when the request came from a page on this same site. */
+function sameSite(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) return false;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
+  if (!sameSite(request)) return json({ error: 'counts are only accepted from the game page' }, 403);
   const text = await request.text();
   const name = text.trim();
   if (text.length > 64 || !isEvent(name)) return json({ error: 'unknown event' }, 400);
