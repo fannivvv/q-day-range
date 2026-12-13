@@ -40,6 +40,8 @@ export interface Level {
   /** Shown after a few failed tries. */
   hint: string;
   win: string;
+  /** Shown when a later attempt fails because the earlier win changed the world. */
+  repeatNote?: string;
   forge(ctx: AttackContext, secret: Hex, choices: Choices): ForgeResult;
 }
 
@@ -133,6 +135,7 @@ export const levels: Level[] = [
       },
     ],
     hint: "Derive Carol's key first, then submit. The strict design only checks that the old key signed.",
+    repeatNote: "Carol's key is already yours: your first registration replaced it, so a second one is rejected. Reset the level to try again.",
     win: "Accepted. You now hold Carol's post-quantum key, so every strict rule works for you, not her. The migration itself was the weak point.",
     forge(ctx, secret, c) {
       const mine = ownPq(ctx);

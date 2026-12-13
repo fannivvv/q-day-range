@@ -76,3 +76,29 @@ test('the explainer puts the machine-size estimate right after what Shor breaks'
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(!src.includes('PLACEHOLDER'), 'no placeholder left');
 });
+
+test('hijack: a second registration is held because the first replaced Carol\'s key, and the game explains it', () => {
+  const level = levels.find((l) => l.id === 'hijack')!;
+  const s = new Session(level);
+  s.setQday(true);
+  assert.ok(s.derive().ok);
+  assert.equal(s.forge({ commit: 'no' }).verdict.accepted, true);
+  const again = s.forge({ commit: 'no' }).verdict;
+  assert.equal(again.accepted, false);
+  assert.match(again.reason, /already has a post-quantum key/);
+  assert.ok(level.repeatNote && /Reset the level/.test(level.repeatNote));
+});
+
+test('every other level gives the same verdict for the same choices, every time', () => {
+  for (const level of levels.filter((l) => l.id !== 'hijack')) {
+    let combos: Choices[] = [{}];
+    for (const f of level.fields) combos = combos.flatMap((c) => f.options.map((o) => ({ ...c, [f.id]: o.value })));
+    for (const c of combos) {
+      const s = new Session(level);
+      s.setQday(true);
+      s.derive();
+      const first = s.forge(c).verdict.accepted;
+      for (let i = 0; i < 2; i++) assert.equal(s.forge(c).verdict.accepted, first, `${level.id} ${JSON.stringify(c)}`);
+    }
+  }
+});

@@ -26,6 +26,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const short = (hex: string) => `${hex.slice(0, 10)}…`;
+/** The player's choices in words, e.g. "ML-DSA signature: Leave it off, like an older client". */
+const describeChoices = (level: Level, choices: Choices) =>
+  level.fields.map((f) => `${f.label}: ${f.options.find((o) => o.value === choices[f.id])?.label ?? choices[f.id]}`).join(' · ');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** "Level 1: downgrade" -> "Downgrade" (the tab already says "Level 1"). */
 const headline = (l: Level) => cap(l.title.replace(/^[^:]+:\s*/, ''));
@@ -460,20 +463,33 @@ function levelView(level: Level): HTMLElement {
       },
       derivedOk ? 'Send it' : 'Send it (break the key first)',
     ),
-    latest && el('p', { class: 'sent' }, `You sent: ${latest.result.sent}`),
-    latest && verdictCard(latest.result.verdict),
-    latest?.result.followUp && el('p', { class: 'follow' }, latest.result.followUp),
+    latest &&
+      el(
+        'div',
+        { class: 'attempt', 'aria-live': 'polite' },
+        el('p', { class: 'attempt-label' }, `Attempt ${ls.attempts.length}`, el('span', { class: 'muted' }, ` · ${describeChoices(level, latest.choices)}`)),
+        verdictCard(latest.result.verdict),
+        el('p', { class: 'sent' }, `You sent: ${latest.result.sent}`),
+        latest.result.followUp && el('p', { class: 'follow' }, latest.result.followUp),
+        !latest.result.verdict.accepted && winning && level.repeatNote && el('p', { class: 'hint' }, el('strong', {}, 'Why it failed this time: '), level.repeatNote),
+      ),
     !ls.solved && (failed >= 2 || (ls.derived && !ls.derived.ok)) && el('p', { class: 'hint' }, el('strong', {}, 'Hint: '), level.hint),
     ls.attempts.length > 1 &&
       el(
         'details',
-        { class: 'history' },
+        { class: 'history', open: true },
         el('summary', {}, `All attempts (${ls.attempts.length})`),
         el(
           'ol',
           {},
-          ...ls.attempts.map(({ result }) =>
-            el('li', {}, result.verdict.accepted ? badge('bad', 'got through') : badge('good', 'held'), ` ${result.sent}`),
+          ...ls.attempts.map(({ result, choices }, i) =>
+            el(
+              'li',
+              {},
+              el('strong', {}, `Attempt ${i + 1} `),
+              result.verdict.accepted ? badge('bad', 'got through') : badge('good', 'held'),
+              el('div', {}, describeChoices(level, choices)),
+            ),
           ),
         ),
       ),

@@ -152,13 +152,17 @@ table.grid td small { display: block; color: var(--limit); font-size: .82rem; ma
 .choice:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
 .choice input { accent-color: var(--accent); margin-top: .3rem; }
 
-.sent { color: var(--muted); font-size: .9rem; margin: .9rem 0 0; }
+.attempt { margin-top: 1rem; }
+.attempt-label { font-weight: 700; margin: 0; }
+.attempt .verdict { margin-top: .4rem; }
+.sent { color: var(--muted); font-size: .9rem; margin: .3rem 0 0; }
+.history ol { list-style: none; padding-left: 0; }
+.history li { border-top: 1px solid var(--line); padding-top: .4rem; }
 .follow { color: var(--bad); font-weight: 600; }
 .hint { border-left: 3px solid var(--limit); padding: .3rem 0 .3rem .8rem; background: color-mix(in srgb, var(--limit) 7%, transparent); }
 .win { font-weight: 650; }
 .history { margin-top: .6rem; font-size: .9rem; }
 .history summary { cursor: pointer; color: var(--muted); }
-.history ol { padding-left: 1.2rem; }
 .history li { margin: .4rem 0; color: var(--muted); }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 @media (max-width: 640px) { .compare { grid-template-columns: 1fr; } }
