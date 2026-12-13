@@ -98,6 +98,8 @@ const state = {
   report: null as RangeReport | null,
   reportError: '' as string,
   counts: null as Counts | null,
+  /** Counts this page has sent since it loaded; added to the fetched total so your own plays show at once. */
+  myPlays: 0,
 };
 
 function levelState(level: Level): LevelState {
@@ -235,8 +237,9 @@ function playCounts(): HTMLElement {
     box.hidden = true;
     return box;
   }
-  // One overall number: every counted event (warm-up starts and level wins) added up.
-  const total = Object.values(c).reduce((n, v) => n + (v ?? 0), 0);
+  // One overall number: every counted event (warm-up starts and level wins) added up,
+  // plus this visitor's own plays since the page loaded, so those show at once.
+  const total = Object.values(c).reduce((n, v) => n + (v ?? 0), 0) + state.myPlays;
   box.append(el('strong', {}, total.toLocaleString('en-GB')), el('span', {}, total === 1 ? 'play so far' : 'plays so far'));
   return box;
 }
@@ -948,7 +951,10 @@ document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, ''
 
 setTrackSink((event, data) => {
   const counted = counterEventFor(event, data);
-  if (counted) countOnce(counted);
+  if (counted && countOnce(counted)) {
+    state.myPlays += 1;
+    document.getElementById('play-counts')?.replaceWith(playCounts());
+  }
 });
 
 render();

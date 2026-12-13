@@ -39,10 +39,11 @@ export function countingEnabled(
   return !optedOut(loc, storage);
 }
 
-export function countOnce(event: CountEvent): void {
-  if (sent.has(event)) return;
+/** Sends the event at most once per page load. Returns true only when a count was actually sent. */
+export function countOnce(event: CountEvent): boolean {
+  if (sent.has(event)) return false;
   sent.add(event);
-  if (!countingEnabled()) return;
+  if (!countingEnabled()) return false;
   try {
     const body = new Blob([event], { type: 'text/plain' });
     if (!navigator.sendBeacon?.('/api/count', body)) {
@@ -50,7 +51,9 @@ export function countOnce(event: CountEvent): void {
     }
   } catch {
     // Counting must never break the game.
+    return false;
   }
+  return true;
 }
 
 export async function fetchCounts(loc: Pick<Location, 'protocol' | 'hostname'> = location): Promise<Counts | null> {
