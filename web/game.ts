@@ -236,14 +236,10 @@ function playCounts(): HTMLElement {
     return box;
   }
   const times = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'time' : 'times'}`;
+  const wins = levels.reduce((n, l) => n + (c[`won-${l.id}` as keyof Counts] ?? 0), 0);
   box.append(
-    el('span', {}, `The warm-up was started ${times(c['warm-up-started'] ?? 0)}.`),
-    ' ',
-    el(
-      'span',
-      { class: 'muted' },
-      levels.map((l) => `${l.tab} won ${times(c[`won-${l.id}` as keyof Counts] ?? 0)}`).join(' · ') + '.',
-    ),
+    el('span', {}, `The warm-up was started ${times(c['warm-up-started'] ?? 0)}`),
+    el('span', { class: 'muted' }, ` · levels won ${times(wins)} in total.`),
   );
   return box;
 }
