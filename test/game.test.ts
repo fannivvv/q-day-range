@@ -3,6 +3,7 @@
 // so the game cannot drift from the harness.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { levels, Session, tryFix, type Choices } from '../web/levels.ts';
 import { builtInAttacks } from '../src/attacks/index.ts';
 import { runAttack } from '../src/harness/run.ts';
@@ -60,3 +61,18 @@ for (const level of levels) {
     assert.equal((await runAttack(level.fix, attack, true)).status, 'held');
   });
 }
+
+test('game.ts injects the report styles once, at load, not on every render', () => {
+  const src = readFileSync(new URL('../web/game.ts', import.meta.url), 'utf8');
+  const appends = src.split('\n').filter((line) => line.includes('document.head.append('));
+  assert.equal(appends.length, 1, 'expected exactly one document.head.append in web/game.ts');
+  assert.ok(appends[0]!.startsWith('document.head.append('), 'the style append must be top-level, not inside a handler');
+});
+
+test('the explainer puts the machine-size estimate right after what Shor breaks', () => {
+  const src = readFileSync(new URL('../web/game.ts', import.meta.url), 'utf8');
+  const order = ['What a quantum computer breaks', 'How big a machine that would take', "What it doesn't change"].map((h) => src.indexOf(h));
+  assert.ok(order.every((i) => i >= 0), 'all three headings present');
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.ok(!src.includes('PLACEHOLDER'), 'no placeholder left');
+});

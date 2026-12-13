@@ -58,10 +58,7 @@ function levelState(level: Level): LevelState {
 function go(view: string): void {
   state.view = view;
   track('view', { view });
-  // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+  render();
   window.scrollTo(0, 0);
 }
 
@@ -87,10 +84,18 @@ function intro(): HTMLElement {
     el('p', { class: 'lede' }, 'Attack AI-agent payments as if a large quantum computer already existed. No quantum hardware needed: the quantum step is simulated, and everything else is real cryptography.'),
     el('h2', {}, 'What a quantum computer breaks'),
     el('p', {}, "Agent payments today are approved with elliptic-curve signatures such as Ed25519 and ECDSA. Shor's algorithm would let a large enough quantum computer derive the private key from the public key. Public keys are not secret: they appear in every signed payment."),
-    el('h2', {}, "What it doesn't change"),
-    el('p', {}, "Grover's algorithm speeds up brute-force search, which matters for symmetric keys and hashes. It doesn't let anyone forge these signatures, so it doesn't change the picture here. Post-quantum signatures such as ML-DSA-65 are built to resist both."),
     el('h2', {}, 'How big a machine that would take'),
-    el('p', { class: 'placeholder' }, 'PLACEHOLDER: published estimate of the quantum computer needed to break 256-bit elliptic-curve keys, with its source. To be added after checking.'),
+    el('p', {}, "A 2026 estimate by Google Quantum AI and co-authors puts it at about 1,200–1,450 logical (error-corrected) qubits. With today's error-correction assumptions, that means fewer than 500,000 physical qubits, running for minutes. The estimate is for secp256k1, the 256-bit curve Bitcoin uses; Ed25519 runs on a curve of similar size (255-bit)."),
+    el(
+      'p',
+      { class: 'source' },
+      'Source: Babbush et al., ',
+      el('a', { href: 'https://doi.org/10.1103/j3xf-bw18', target: '_blank', rel: 'noopener' }, 'PRX Quantum 7, 031001 (2026)'),
+      '.',
+    ),
+    el('h2', {}, "What it doesn't change"),
+    el('p', {}, "Grover's algorithm doesn't break elliptic-curve signatures. It only speeds up brute-force search, roughly halving the security bits of hashes and symmetric keys. That's why NIST says doubling key or hash lengths is enough there, whereas public-key schemes like elliptic-curve cryptography must be replaced. Post-quantum signatures such as ML-DSA-65 are built to resist both."),
+    el('p', { class: 'source' }, "Source: D. Moody and A. Robinson (NIST), 'Cryptographic Standards in a Post-Quantum Era', 2022."),
     el('h2', {}, 'Why the simulation is fair'),
     el('p', {}, "The range doesn't run Shor's algorithm. It gives you what the algorithm would give you: once you switch Q-day on, you get the Ed25519 private key for any public key that has appeared in public traffic. You never get an ML-DSA key, because no known quantum algorithm breaks ML-DSA."),
     el('h2', {}, 'The levels'),
@@ -118,10 +123,7 @@ function worldPanel(ls: LevelState): HTMLElement {
         onchange: (e) => {
           ls.session.setQday((e.target as HTMLInputElement).checked);
           track('qday', { level: ls.session.level.id, on: String(ls.session.qday) });
-          // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+          render();
         },
       }),
       el('span', {}, ls.session.qday ? 'Q-day: ON. The attacker has a quantum computer.' : 'Q-day: off'),
@@ -168,10 +170,7 @@ function attackPanel(level: Level, ls: LevelState): HTMLElement {
             ? { ok: true, text: `Got it: ${short(r.secret)} (the Ed25519 private key behind ${level.victim}'s public key)` }
             : { ok: false, text: `Refused: ${r.reason}` };
           track('derive', { level: level.id, ok: String(r.ok) });
-          // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+          render();
         },
       },
       `Run the quantum computer on ${level.victim}'s public key`,
@@ -216,10 +215,7 @@ render();
             state.solved.add(level.id);
             track('solve', { level: level.id });
           }
-          // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+          render();
         },
       },
       derived?.ok ? 'Send it' : 'Send it (derive the key first)',
@@ -264,10 +260,7 @@ function outcome(level: Level, ls: LevelState): HTMLElement | false {
             onclick: () => {
               ls.fix = tryFix(level, winning.choices); // replay exactly what worked
               track('fix', { level: level.id, held: String(!ls.fix.verdict.accepted) });
-              // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+              render();
             },
           },
           'Try the same move against the defended design',
@@ -306,10 +299,7 @@ function levelView(level: Level): HTMLElement {
           class: 'link',
           onclick: () => {
             state.levels.delete(level.id);
-            // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+            render();
           },
         },
         'Reset this level',
@@ -338,19 +328,13 @@ function reportView(): HTMLElement {
           disabled: state.reportRunning,
           onclick: async () => {
             state.reportRunning = true;
-            // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+            render();
             await new Promise((r) => setTimeout(r, 30)); // let the button repaint
             const report = await runRange(builtInTargets, builtInAttacks, { machine: 'this browser', timedRuns: 0 });
             state.reportHtml = htmlReportBody(report);
             state.reportRunning = false;
             track('report');
-            // The report's own table styles, scoped to the report view.
-document.head.append(el('style', {}, REPORT_CSS.replace(/\bbody\s*\{[^}]*\}/, '').replace(/^\s*:root[^}]*\}/m, '')));
-
-render();
+            render();
           },
         },
         state.reportRunning ? 'Running every attack…' : 'Run the full report',
