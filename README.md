@@ -24,7 +24,7 @@ npm run web                # builds and serves the game at http://127.0.0.1:8787
 npm run build:web          # static build: serve the web/ folder from any static host
 ```
 
-A short explainer, a warm-up and three levels (one of them a bonus), each against one design and then the defended design, plus the full report computed in the browser. The game uses the same code as the harness, and `npm test` checks that every level agrees with the report.
+An overview with a results grid (every attack against every design, plus honest traffic, computed live in the browser), a warm-up and three levels (one of them a bonus), each against one design and then the defended design, and the full report. The game uses the same code as the harness, and `npm test` checks that every level agrees with the report.
 
 ## What you'll see
 

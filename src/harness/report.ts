@@ -68,16 +68,19 @@ export function terminalReport(report: RangeReport, modes: { off: boolean; on: b
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// Icons as well as colour, so the tables read without colour.
+const icon = (cls: 'bad' | 'ok' | 'limit') => `<span class="icon" aria-hidden="true">${cls === 'bad' ? '✗' : cls === 'ok' ? '✓' : '!'}</span> `;
+
 function attackCell(run: AttackRun): string {
   const cls = run.status === 'got-through' || run.status === 'error' ? 'bad' : 'ok';
   // Before Q-day the reason is the same everywhere and stated once above the table.
-  if (run.status === 'no-quantum') return `<td class="${cls}">${esc(ATTACK_LABEL[run.status])}</td>`;
-  return `<td class="${cls}" title="${esc(run.detail)}">${esc(ATTACK_LABEL[run.status])}<small>${esc(run.detail)}</small></td>`;
+  if (run.status === 'no-quantum') return `<td class="${cls}">${icon(cls)}${esc(ATTACK_LABEL[run.status])}</td>`;
+  return `<td class="${cls}" title="${esc(run.detail)}">${icon(cls)}${esc(ATTACK_LABEL[run.status])}<small>${esc(run.detail)}</small></td>`;
 }
 
 function honestCell(outcome: HonestOutcome, reason: string): string {
   const cls = outcome === 'accepted' ? 'ok' : outcome === 'known-limit' ? 'limit' : 'bad';
-  return `<td class="${cls}">${esc(HONEST_LABEL[outcome])}<small>${esc(reason)}</small></td>`;
+  return `<td class="${cls}">${icon(cls)}${esc(HONEST_LABEL[outcome])}<small>${esc(reason)}</small></td>`;
 }
 
 export function htmlReportBody(report: RangeReport): string {
@@ -156,8 +159,9 @@ export const REPORT_CSS = `
   th, td { border: 1px solid #d0d5dd; padding: .5rem .6rem; text-align: left; vertical-align: top; }
   thead th { background: color-mix(in srgb, currentColor 6%, transparent); }
   td small { display: block; color: var(--muted); font-size: .8em; margin-top: .2rem; }
-  td.bad { color: var(--bad); font-weight: 600; }
-  td.limit { color: var(--limit); font-weight: 600; }
+  td.bad { color: var(--bad); font-weight: 600; background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  td.limit { color: var(--limit); font-weight: 600; background: color-mix(in srgb, var(--limit) 12%, transparent); }
+  td .icon { font-weight: 700; }
   .design { border-top: 1px solid #d0d5dd; padding-top: .5rem; }
   .limit-note { color: var(--limit); }
   .assumptions li { margin-bottom: .3rem; }
