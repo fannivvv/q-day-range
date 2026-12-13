@@ -353,7 +353,12 @@ function intro(): HTMLElement {
     el(
       'section',
       { class: 'hero band' },
-      logo('hero-logo'),
+      el(
+        'div',
+        { class: 'hero-top' },
+        el(
+          'div',
+          { class: 'hero-text' },
       el('p', { class: 'kicker' }, '// post-quantum migration · attack range'),
       el('h1', {}, 'Q-Day Range', el('span', { class: 'cursor', 'aria-hidden': 'true' }, '_')),
       el('p', { class: 'lede' }, 'Attack AI-agent payments as if a large quantum computer already existed. No quantum hardware needed: the quantum step is simulated, and everything else is real cryptography.'),
@@ -363,6 +368,9 @@ function intro(): HTMLElement {
         el('button', { class: 'primary', onclick: () => go(levels[0]!.id) }, '▶ Play the warm-up'),
         el('button', { onclick: () => go('report') }, 'See the full report'),
         el('a', { href: '#fair', class: 'quiet' }, 'Why the simulation is fair'),
+      ),
+        ),
+        el('div', { class: 'hero-logo-wrap' }, logo('hero-logo')),
       ),
       overviewTiles(),
     ),
