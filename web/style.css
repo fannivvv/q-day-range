@@ -301,11 +301,11 @@ footer p { max-width: 95ch; }
 .step-line { align-self: center; font-family: var(--mono); font-size: .92rem; min-width: 0; }
 .step.todo .step-line { color: var(--muted); opacity: .7; }
 .step.todo .step-marker { opacity: .6; }
-.step.done details.step-line > summary { cursor: pointer; list-style: none; color: var(--fg); padding: .35rem 0; }
-.step.done details.step-line > summary::-webkit-details-marker { display: none; }
-.step.done details.step-line > summary::after { content: '  ▸ show'; color: var(--muted); font-size: .78rem; }
-.step.done details.step-line[open] > summary::after { content: '  ▾ hide'; }
-.step.done details.step-line .step-body { margin-top: .4rem; opacity: 1; }
+.step details.step-line > summary { cursor: pointer; list-style: none; color: var(--fg); padding: .35rem 0; }
+.step details.step-line > summary::-webkit-details-marker { display: none; }
+.step details.step-line > summary::after { content: '  ▸ show'; color: var(--muted); font-size: .78rem; }
+.step details.step-line[open] > summary::after { content: '  ▾ hide'; }
+.step details.step-line .step-body { margin-top: .4rem; opacity: 1; }
 .step:not(:last-child)::before { top: 2.2rem; }
 .brief details summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: .82rem; margin-bottom: .4rem; }
 .rtabs { display: flex; gap: .25rem; flex-wrap: wrap; }
@@ -313,3 +313,40 @@ footer p { max-width: 95ch; }
 .rtab.active { color: var(--fg); background: var(--panel-2); border-color: color-mix(in srgb, var(--acc) 50%, var(--line)); }
 .side-col .term { max-height: 360px; }
 .side-col .feed-list { max-height: 360px; }
+
+/* ---------- header band + breathing room ---------- */
+body { line-height: 1.65; }
+.band { position: relative; margin: 1.2rem 0 0; padding: 1.8rem 2rem 2rem; border: 1px solid var(--line); border-radius: 16px;
+  background:
+    radial-gradient(700px 260px at 0% 0%, color-mix(in srgb, var(--acc) 14%, transparent), transparent 70%),
+    radial-gradient(600px 240px at 100% 0%, color-mix(in srgb, var(--q) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, #0b1220, var(--panel)); }
+.band-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.band h1 { margin: .5rem 0 .4rem; font-size: clamp(1.9rem, 4vw, 2.8rem); }
+.band .lede { font-size: 1.05rem; max-width: 68ch; margin: 0; color: var(--fg); }
+.obj-label { font-family: var(--mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); margin-right: .5rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .9rem; margin-top: 1.5rem; }
+.tile { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, var(--panel)); border-radius: 12px; padding: .85rem 1rem; display: flex; flex-direction: column; gap: .15rem; }
+.tile-label { font-family: var(--mono); font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.tile strong { font-family: var(--mono); font-size: 1.45rem; line-height: 1.2; }
+.tile small { color: var(--muted); font-size: .8rem; }
+.tile.att strong { color: var(--q); }
+.tile.def strong { color: var(--good); }
+.tile.lim strong { color: var(--lim); }
+.hero.band { padding: 2.4rem 2rem 2.2rem; margin-top: 1.6rem; }
+.hero.band h1 { font-size: clamp(2.4rem, 6vw, 3.8rem); }
+.level { padding-top: .4rem; }
+.level .colour-key { margin: 1.4rem 0 0; }
+.cols { gap: 1.8rem; margin-top: 1.6rem; }
+.col, .main-col, .side-col { gap: 1.4rem; }
+.card { padding: 1.2rem 1.4rem; }
+.step { padding-bottom: 1.2rem; gap: 1rem; }
+.step-body { padding: .5rem 1.4rem 1.3rem; }
+.step.todo, .step.done:not(.open) { padding-bottom: .8rem; }
+.choices { margin: .2rem 0 1rem; }
+.choice { padding: .65rem .85rem; margin-bottom: .55rem; }
+.rtabs { margin-bottom: -.4rem; }
+@media (max-width: 640px) { .band { padding: 1.3rem 1.1rem 1.4rem; } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } .tile strong { font-size: 1.15rem; } .tile small { display: none; } .step-body { padding: .4rem 1rem 1rem; } }
+
+.step.todo details.step-line > summary { color: var(--muted); }
+.step.peek .step-body { opacity: 1; }

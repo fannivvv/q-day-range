@@ -63,6 +63,8 @@ interface LevelState {
   feed: FeedItem[];
   /** The animation to play on the next render only. */
   anim?: 'crack' | 'send' | 'fix';
+  /** The step just used, kept open for one render so its result shows. */
+  focus?: number;
   /** Which reference tab is showing. */
   refTab: 'dossier' | 'feed' | 'log';
 }
@@ -308,13 +310,30 @@ function resultsGrid(): HTMLElement {
   );
 }
 
+/** Header tiles on the overview, from the same live harness run as the grid. */
+function overviewTiles(): HTMLElement {
+  const r = state.report;
+  if (!r) return el('div', { class: 'tiles' }, tile('Harness', 'running…', '', 'every attack, in your browser'));
+  const broken = r.results.filter((t) => r.attacks.some((a) => t.attacks[a.id]!.qdayOn.status === 'got-through')).length;
+  const d = r.results.find((t) => t.target.id === 'defended');
+  const held = d ? r.attacks.filter((a) => d.attacks[a.id]!.qdayOn.status !== 'got-through').length : 0;
+  const honest = d ? honestScenarios.filter((s) => d.honest[s.id]!.outcome === 'accepted').length : 0;
+  return el(
+    'div',
+    { class: 'tiles' },
+    tile('Designs broken after Q-day', `${broken} of ${r.results.length}`, 'att'),
+    tile('Attacks Defended held', `${held} of ${r.attacks.length}`, 'def'),
+    tile('Honest traffic on Defended', `${honest} of ${honestScenarios.length}`, 'lim', 'one known limit'),
+  );
+}
+
 function intro(): HTMLElement {
   return el(
     'main',
     { class: 'intro' },
     el(
       'section',
-      { class: 'hero' },
+      { class: 'hero band' },
       el('p', { class: 'kicker' }, '// post-quantum migration · attack range'),
       el('h1', {}, 'Q-Day Range', el('span', { class: 'cursor', 'aria-hidden': 'true' }, '_')),
       el('p', { class: 'lede' }, 'Attack AI-agent payments as if a large quantum computer already existed. No quantum hardware needed: the quantum step is simulated, and everything else is real cryptography.'),
@@ -325,6 +344,7 @@ function intro(): HTMLElement {
         el('button', { onclick: () => go('report') }, 'See the full report'),
         el('a', { href: '#fair', class: 'quiet' }, 'Why the simulation is fair'),
       ),
+      overviewTiles(),
     ),
     el('h2', {}, 'What breaks after Q-day'),
     resultsGrid(),
@@ -377,16 +397,33 @@ function intro(): HTMLElement {
 
 // ---------- level: the console ----------
 
+function tile(label: string, value: string, kind: '' | 'att' | 'def' | 'lim' = '', note?: string): HTMLElement {
+  return el('div', { class: `tile ${kind}` }, el('span', { class: 'tile-label' }, label), el('strong', {}, value), note && el('small', {}, note));
+}
+
+/** The level header: name, objective, and roomy status tiles. */
 function hud(level: Level, ls: LevelState): HTMLElement {
   const n = levels.length;
-  const stat = (label: string, set: Set<string>) => el('span', {}, `${label} `, el('b', {}, `${set.size}/${n}`));
+  const qday = ls.session.qday;
   return el(
-    'div',
-    { class: 'hud' },
-    el('div', { class: 'hud-title' }, el('span', { class: 'kicker' }, level.tab), el('h1', {}, headline(level))),
-    el('span', { class: `qd-status${ls.session.qday ? ' on' : ''}` }, ls.session.qday ? '● Q-DAY ON' : '○ Q-DAY OFF'),
-    el('div', { class: 'score', 'aria-label': 'Progress across all levels' }, stat('Keys cracked', state.cracked), stat('Breaches', state.solved), stat('Fixes confirmed', state.blocked)),
-    el('button', { class: 'reset', onclick: () => resetLevel(level) }, '↺ Reset level'),
+    'header',
+    { class: 'band' },
+    el(
+      'div',
+      { class: 'band-top' },
+      el('span', { class: 'kicker' }, `${level.tab} · design under attack: ${level.target.name}`),
+      el('button', { class: 'reset', onclick: () => resetLevel(level) }, '↺ Reset level'),
+    ),
+    el('h1', {}, headline(level)),
+    el('p', { class: 'lede' }, el('span', { class: 'obj-label' }, 'Objective '), level.brief.at(-1)!),
+    el(
+      'div',
+      { class: 'tiles', 'aria-label': 'Status' },
+      tile('Q-day', qday ? 'ON' : 'OFF', qday ? 'att' : '', qday ? 'you have a quantum computer' : 'no quantum computer yet'),
+      tile('Keys cracked', `${state.cracked.size}/${n}`, state.cracked.size ? 'att' : ''),
+      tile('Breaches', `${state.solved.size}/${n}`, state.solved.size ? 'att' : ''),
+      tile('Fixes confirmed', `${state.blocked.size}/${n}`, state.blocked.size ? 'def' : ''),
+    ),
   );
 }
 
@@ -482,7 +519,7 @@ function lane(label: string, gateway: string, result: ForgeResult | undefined, a
   );
 }
 
-type StepMode = 'current' | 'open' | 'done' | 'todo';
+type StepMode = 'current' | 'open' | 'peek' | 'done' | 'todo';
 
 /**
  * current: lit, full content. open: finished but shown in full (you just did it).
@@ -490,22 +527,22 @@ type StepMode = 'current' | 'open' | 'done' | 'todo';
  */
 function step(n: number, mode: StepMode, title: string, summary: string, ...body: Child[]): HTMLElement {
   const marker = el('div', { class: 'step-marker', 'aria-hidden': 'true' }, mode === 'done' || mode === 'open' ? '✓' : String(n));
-  if (mode === 'todo') return el('li', { class: 'step todo' }, marker, el('div', { class: 'step-line' }, title));
-  if (mode === 'done')
+  // Finished and upcoming steps are one line each; either can be opened, so nothing is locked.
+  if (mode === 'done' || mode === 'todo')
     return el(
       'li',
-      { class: 'step done' },
+      { class: `step ${mode}` },
       marker,
       el(
         'details',
         { class: 'step-line' },
-        el('summary', {}, title, summary && el('span', { class: 'muted' }, ` · ${summary}`), el('span', { class: 'sr-only' }, ' (done)')),
+        el('summary', {}, title, mode === 'done' && summary && el('span', { class: 'muted' }, ` · ${summary}`), mode === 'done' && el('span', { class: 'sr-only' }, ' (done)')),
         el('div', { class: 'step-body' }, ...body),
       ),
     );
   return el(
     'li',
-    { class: `step ${mode === 'open' ? 'done open' : 'current'}`, 'aria-current': mode === 'current' ? 'step' : false },
+    { class: `step ${mode === 'open' ? 'done open' : mode === 'peek' ? 'todo peek' : 'current'}`, 'aria-current': mode === 'current' ? 'step' : false },
     marker,
     el(
       'div',
@@ -528,7 +565,6 @@ function levelView(level: Level): HTMLElement {
   const winning = ls.attempts.find((a) => a.result.verdict.accepted);
   const victim = cap(level.victim);
   const next = levels[levels.indexOf(level) + 1];
-  const objective = level.brief.at(-1)!;
   const started = qday || !!ls.derived || ls.attempts.length > 0;
 
   // Guided, never locked: the current step is lit and holds the one primary
@@ -536,9 +572,10 @@ function levelView(level: Level): HTMLElement {
   const done = [qday, derivedOk, ls.solved, !!ls.fix];
   const current = done.indexOf(false);
   // Only the current step is open, plus the one you just did (so you see its result).
-  const justActed = anim === 'crack' ? 1 : anim === 'send' ? 2 : anim === 'fix' ? 3 : -1;
+  const justActed = ls.focus ?? -1;
+  ls.focus = undefined;
   const mode = (i: number): StepMode =>
-    i === current ? 'current' : done[i] && (i === justActed || (current === -1 && i === 3)) ? 'open' : done[i] ? 'done' : 'todo';
+    i === current ? 'current' : done[i] && (i === justActed || (current === -1 && i === 3)) ? 'open' : i === justActed ? 'peek' : done[i] ? 'done' : 'todo';
   const primary = (i: number) => (i === current ? 'primary' : '');
   const termBase = anim === 'crack' ? t.crack : anim === 'send' || anim === 'fix' ? t.fly : 0;
 
@@ -596,6 +633,7 @@ function levelView(level: Level): HTMLElement {
             ls.derived = { ok: false, text: `Refused: ${r.reason}` };
             ls.term.push({ text: `! Refused: ${r.reason}`, kind: 'warn', fresh: true });
           }
+          ls.focus = 1;
           track('derive', { level: level.id, ok: String(r.ok) });
           render();
         },
@@ -657,6 +695,7 @@ function levelView(level: Level): HTMLElement {
           pullLog(ls);
           ls.feed.push({ kind: 'gateway', text: `${level.target.name} · ${resultLabel(result)}`, accepted: v.accepted, fresh: true });
           ls.anim = 'send';
+          ls.focus = 2;
           track('attempt', { level: level.id, accepted: String(v.accepted) });
           if (v.accepted && !ls.solved) {
             ls.solved = true;
@@ -723,6 +762,7 @@ function levelView(level: Level): HTMLElement {
               popup('good', `${ICON.good} DEFENDED HELD`, v.reason, t.fly + 100);
               confetti(t.fly + 100);
             }
+            ls.focus = 3;
             track('fix', { level: level.id, held: String(!v.accepted) });
             render();
           },
@@ -766,7 +806,6 @@ function levelView(level: Level): HTMLElement {
           started
             ? el('details', {}, el('summary', {}, 'Background'), ...level.brief.slice(0, -1).map((p) => el('p', {}, p)))
             : el('div', {}, ...level.brief.slice(0, -1).map((p) => el('p', {}, p))),
-          el('p', { class: 'objective' }, el('strong', {}, 'Objective: '), objective),
         ),
         el('ol', { class: 'steps' }, s1, s2, s3, s4),
         finished &&
