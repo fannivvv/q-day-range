@@ -139,6 +139,6 @@ test('the function reads no header but Origin, no IP addresses or cookies, and n
 test('the privacy line is on every view and uses the agreed wording', () => {
   const src = readFileSync(new URL('../web/game.ts', import.meta.url), 'utf8');
   assert.match(src, /Anonymous count only: we don't store IP addresses\./);
-  assert.match(src, /The warm-up was started \$\{/);
+  assert.match(src, /'plays so far'/);
   assert.doesNotMatch(src, /people played/i);
 });

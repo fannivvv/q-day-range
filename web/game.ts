@@ -229,18 +229,15 @@ function footer(): HTMLElement {
 }
 
 function playCounts(): HTMLElement {
-  const box = el('p', { class: 'play-counts', id: 'play-counts', 'aria-live': 'polite' });
+  const box = el('p', { class: 'play-count', id: 'play-counts', 'aria-live': 'polite' });
   const c = state.counts;
   if (!c) {
     box.hidden = true;
     return box;
   }
-  const times = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'time' : 'times'}`;
-  const wins = levels.reduce((n, l) => n + (c[`won-${l.id}` as keyof Counts] ?? 0), 0);
-  box.append(
-    el('span', {}, `The warm-up was started ${times(c['warm-up-started'] ?? 0)}`),
-    el('span', { class: 'muted' }, ` · levels won ${times(wins)} in total.`),
-  );
+  // One overall number: every counted event (warm-up starts and level wins) added up.
+  const total = Object.values(c).reduce((n, v) => n + (v ?? 0), 0);
+  box.append(el('strong', {}, total.toLocaleString('en-GB')), el('span', {}, total === 1 ? 'play so far' : 'plays so far'));
   return box;
 }
 
@@ -389,7 +386,7 @@ function intro(): HTMLElement {
         el('a', { href: '#fair', class: 'quiet' }, 'Why the simulation is fair'),
       ),
         ),
-        el('div', { class: 'hero-logo-wrap' }, logo('hero-logo')),
+        el('div', { class: 'hero-logo-wrap' }, logo('hero-logo'), playCounts()),
       ),
       overviewTiles(),
     ),
@@ -402,7 +399,6 @@ function intro(): HTMLElement {
       el('p', {}, "The range doesn't run Shor's algorithm. It gives you what the algorithm would give you: once you switch Q-day on, you get the Ed25519 private key for any public key that has appeared in public traffic. You never get an ML-DSA key, because no known quantum algorithm breaks ML-DSA."),
     ),
     el('h2', {}, 'Missions'),
-    playCounts(),
     el(
       'ol',
       { class: 'level-cards' },
