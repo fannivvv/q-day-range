@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { builtInAttacks } from '../src/attacks/index.ts';
 import { builtInTargets } from '../src/targets/index.ts';
-import { runAttack } from '../src/harness/run.ts';
+import { runAttack, runRange } from '../src/harness/run.ts';
 
 // After Q-day: which designs each attack is expected to break.
 const BREAKS: Record<string, string[]> = {
@@ -47,4 +47,13 @@ test('example plug-in attack loads and the defended design holds against it', as
   const strict = builtInTargets.find((t) => t.id === 'strict-hybrid')!;
   assert.equal((await runAttack(defended, commitmentSquat, true)).status, 'held');
   assert.equal((await runAttack(strict, commitmentSquat, true)).status, 'got-through');
+});
+
+test('the cost table reports real sizes even when timing is off (as in the browser)', async () => {
+  const { costs } = await runRange(builtInTargets, builtInAttacks, { timedRuns: 0 });
+  assert.deepEqual(
+    [costs.classical.signatureBytes, costs.classical.publicKeyBytes, costs.postQuantum.signatureBytes, costs.postQuantum.publicKeyBytes],
+    [64, 32, 3309, 1952],
+  );
+  assert.equal(costs.classical.signMs, null);
 });

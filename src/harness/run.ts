@@ -96,7 +96,9 @@ function measureCosts(machine: string, timedRuns: number): Costs {
     for (let i = 0; i < (timedRuns > 0 ? WARMUP_RUNS : 0); i++) scheme.verify(scheme.sign(message, keys.secretKey), message, keys.publicKey);
     const signTimes: number[] = [];
     const verifyTimes: number[] = [];
-    let sig = '';
+    // Always make one signature, so sizes are right even when timing is off (the browser).
+    let sig = scheme.sign(message, keys.secretKey);
+    if (!scheme.verify(sig, message, keys.publicKey)) throw new Error(`${scheme.name} failed to verify its own signature`);
     for (let i = 0; i < timedRuns; i++) {
       const t = performance.now();
       sig = scheme.sign(message, keys.secretKey);
