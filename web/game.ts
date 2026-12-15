@@ -360,7 +360,7 @@ function overviewTiles(): HTMLElement {
     'div',
     { class: 'tiles' },
     tile('Designs broken after Q-day', `${broken} of ${r.results.length}`, 'att'),
-    tile('Attacks Defended held', `${held} of ${r.attacks.length}`, 'def'),
+    tile('Attacks that Defended held', `${held} of ${r.attacks.length}`, 'def'),
     tile('Honest traffic on Defended', `${honest} of ${honestScenarios.length}`, 'lim', 'one known limit'),
   );
 }
