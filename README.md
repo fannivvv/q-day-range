@@ -19,6 +19,8 @@ npm test                   # attack expectations, honest traffic, NIST vectors
 
 ## Play the game
 
+Play it online at **https://qdr-90adee78.vercel.app**, or run it locally:
+
 ```sh
 npm run web                # builds and serves the game at http://127.0.0.1:8787
 npm run build:web          # static build: serve the web/ folder from any static host
