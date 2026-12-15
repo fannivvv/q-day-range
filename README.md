@@ -80,4 +80,4 @@ test/          expectations for every attack x design, honest traffic, NIST vect
 
 ## Licence
 
-All rights reserved for now. Apache-2.0 is planned.
+All rights reserved for now. The core harness is planned to be released under an open-source licence.
