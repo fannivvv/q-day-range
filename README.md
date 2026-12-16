@@ -2,6 +2,12 @@
 
 Attack post-quantum migration designs for AI-agent payments as if a large quantum computer already existed, and see what holds.
 
+AI agents are starting to pay and get paid on their own: they hold keys, sign payments and keep receipts. Almost all of those signatures use classical cryptography, such as Ed25519, that a large enough quantum computer could break. The day that happens is often called Q-day. Before it comes, agent payment systems have to move to post-quantum signatures.
+
+The new cryptography itself is already standardised. The hard part is the switchover. For a while, old and new keys and receipts have to work side by side, and the rules for that period decide whether an attacker who can break the old keys can still forge payments, back-date receipts or take over an agent's identity. Q-Day Range lets anyone test those rules in public, before Q-day, instead of finding out after.
+
+It's for people who design or review agent payment protocols and wallets, and for anyone who wants to see, in a short browser game, why adding a post-quantum signature isn't enough on its own.
+
 No quantum hardware is needed. The quantum step is simulated: after a "Q-day" switch, the attacker can derive the Ed25519 private key behind any public key it has seen in public traffic, which is what Shor's algorithm would let a large enough quantum computer do. Everything else is real cryptography (Ed25519 and ML-DSA-65).
 
 > **Status: demo.** The four designs here are example designs written for the range. None of them is a real-world proposal. This is a first check of known attack classes, not an audit.
@@ -27,6 +33,19 @@ npm run build:web          # static build: serve the web/ folder from any static
 ```
 
 An overview with a results grid (every attack against every design, plus honest traffic, computed live in the browser), a warm-up and three levels (one of them a bonus), each against one design and then the defended design, and the full report. The game uses the same code as the harness, and `npm test` checks that every level agrees with the report.
+
+### What the site collects
+
+The live site keeps an anonymous count of plays, and nothing else.
+
+- **What's counted:** five totals. One for how many times the warm-up was started, and one for each level's wins. Each counts at most once per page load.
+- **What's sent:** only the event name, such as `won-hijack`.
+- **What's stored:** the five totals. No IP addresses, cookies, user agents, timestamps or identifiers, and the counter never logs. The only request header it reads is `Origin`, to refuse counts sent from other websites.
+- **What it can't tell:** who played. A reload and another play counts again, so the totals are plays, not people.
+- **Not counted:** local runs, copies opened from a file, and automated browsers. To switch counting off in your browser for good, visit once with [`?nocount`](https://qdr-90adee78.vercel.app/?nocount). That stores one flag in your browser's local storage, which never leaves it.
+- **Where it runs:** the site is hosted on Vercel, and the totals are kept in Upstash for Redis, in London. Vercel handles each request on its own infrastructure, as any web host does. The counter code itself stores nothing about the request and passes nothing on.
+
+The code is in [`web/api/count.ts`](web/api/count.ts) and [`web/counter.ts`](web/counter.ts). `npm test` checks that the counter reads no header but `Origin`, and that it never logs.
 
 ## What you'll see
 
