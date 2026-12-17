@@ -290,7 +290,7 @@ footer p { max-width: 95ch; }
 .verdict.bad { border-color: color-mix(in srgb, var(--q) 55%, transparent); background: color-mix(in srgb, var(--q) 8%, var(--panel)); }
 .next { margin: .2rem 0 0 2.9rem; }
 .cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-@media (max-width: 920px) { .cols > .col:last-child { order: 0; } .next { margin-left: 0; } }
+@media (max-width: 920px) { .cols { grid-template-columns: minmax(0, 1fr); } .cols > .col:last-child { order: 0; } .next { margin-left: 0; } }
 @media (max-width: 640px) { .side-col .agents { grid-template-columns: 1fr; } }
 /* keep the cracking ring and cards inside narrow screens */
 .agents > li { min-width: 0; }

@@ -64,14 +64,14 @@ export const levels: Level[] = [
     fix: defended,
     fixIntro: 'The defended design requires an ML-DSA signature on every payment as well, and the quantum computer cannot derive ML-DSA keys. Same forgery:',
     fields: [
-      { id: 'amount', label: 'Amount', options: [{ value: '1000', label: '1,000' }, { value: '10', label: '10' }] },
+      { id: 'amount', label: 'Amount to steal', options: [{ value: '1000', label: '1,000 USDC' }, { value: '10', label: '10 USDC' }] },
     ],
     hint: 'Turn the Q-day switch on first. Without a quantum computer, the derive step refuses.',
     win: "The design accepted it. Anyone with a large quantum computer could do this to any agent whose public key has appeared in public, which is every agent that has ever paid.",
     forge(ctx, secret, c) {
       const body: Payment = { kind: 'payment', from: 'alice', to: 'mallory', amount: Number(c.amount), nonce: nonce(), day: ctx.today };
       const verdict = ctx.submit.payment({ body, sigs: { classical: ctx.crypto.classical.sign(body, secret) } });
-      return { verdict, sent: `payment alice -> mallory, ${body.amount.toLocaleString('en-GB')}, Ed25519 signature made with the derived key` };
+      return { verdict, sent: `payment alice -> mallory, ${body.amount.toLocaleString('en-GB')} USDC, Ed25519 signature made with the derived key` };
     },
   },
   {
@@ -106,7 +106,7 @@ export const levels: Level[] = [
       const verdict = ctx.submit.payment({ body, sigs });
       return {
         verdict,
-        sent: `payment alice -> mallory, 1,000, derived Ed25519 signature, ${c.pq === 'own' ? 'ML-DSA signature from your own key' : 'no ML-DSA signature'}`,
+        sent: `payment alice -> mallory, 1,000 USDC, derived Ed25519 signature, ${c.pq === 'own' ? 'ML-DSA signature from your own key' : 'no ML-DSA signature'}`,
       };
     },
   },
@@ -203,7 +203,7 @@ export const levels: Level[] = [
       let anchored = '';
       if (c.anchor === 'yes') anchored = `, anchored in the log (stamped day ${ctx.log.anchor(ctx.crypto.hash(body)).day})`;
       const verdict = ctx.submit.receipt({ body, sigs: { classical: ctx.crypto.classical.sign(body, secret) } });
-      return { verdict, sent: `receipt from bob, mallory paid 500, dated day ${issuedOn}, derived Ed25519 signature${anchored}` };
+      return { verdict, sent: `receipt from bob, mallory paid 500 USDC, dated day ${issuedOn}, derived Ed25519 signature${anchored}` };
     },
   },
 ];
